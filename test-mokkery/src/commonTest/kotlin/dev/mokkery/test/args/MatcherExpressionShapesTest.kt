@@ -226,7 +226,24 @@ class MatcherExpressionShapesTest {
         verify { mock.callPrimitive(ctx(gt(1)) { notContextMatcher() }) }
         assertFailsWith<AssertionError> { verify { mock.callPrimitive(ctx(gt(0)) { notContextMatcher() }) } }
     }
+
+    @Test
+    fun testBuildersWithNullAndNonNullMatcherBranches() {
+        every { mock.callNullable(matcherOrNull(gt(10), useNull = false)) } returns 1
+        every { mock.callNullable(nullOrMatcher(useNull = true, gt(0))) } returns 2
+        assertEquals(1, mock.callNullable(11))
+        assertEquals(2, mock.callNullable(null))
+        assertFailsWith<MokkeryRuntimeException> { mock.callNullable(-1) }
+    }
 }
 
 context(@Matcher matcher: Int)
 private fun MokkeryMatcherScope.notContextMatcher(): Int = not(matcher)
+
+private fun MokkeryMatcherScope.matcherOrNull(@Matcher matcher: Int, useNull: Boolean): Int? =
+    if (useNull) null else matcher
+
+private fun MokkeryMatcherScope.nullOrMatcher(useNull: Boolean, @Matcher matcher: Int): Int? = when {
+    useNull -> null
+    else -> matcher
+}
