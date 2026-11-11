@@ -235,6 +235,15 @@ class MatcherExpressionShapesTest {
         assertEquals(2, mock.callNullable(null))
         assertFailsWith<MokkeryRuntimeException> { mock.callNullable(-1) }
     }
+
+    @Test
+    fun testCtxReturningNullAndMatcher() {
+        val useNull = true
+        every { mock.callNullable(ctx(1) { if (useNull) return@ctx gt(10); null }) } returns 1
+        every { mock.callNullable(ctx(1) { if (!useNull) return@ctx gt(10); null }) } returns 2
+        assertEquals(1, mock.callNullable(11))
+        assertEquals(2, mock.callNullable(null))
+    }
 }
 
 context(@Matcher matcher: Int)
