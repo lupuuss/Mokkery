@@ -19,6 +19,11 @@ configureCompilerPlugin(
 )
 
 kotlin {
+    // Lets a local run compile test-mokkery with another supported compiler, e.g. -Pmokkery.test.compilerVersion=2.4.0
+    providers.gradleProperty("mokkery.test.compilerVersion").orNull?.let {
+        @OptIn(org.jetbrains.kotlin.buildtools.api.ExperimentalBuildToolsApi::class)
+        compilerVersion.set(it)
+    }
     compilerOptions {
         freeCompilerArgs.add("-Xverify-ir=error")
     }
