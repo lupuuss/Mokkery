@@ -7,6 +7,7 @@ import dev.mokkery.every
 import dev.mokkery.matcher.MokkeryMatcherScope
 import dev.mokkery.matcher.any
 import dev.mokkery.matcher.gt
+import dev.mokkery.matcher.lt
 import dev.mokkery.matcher.logical.not
 import dev.mokkery.matcher.logical.or
 import dev.mokkery.mock
@@ -280,11 +281,146 @@ class MatcherExpressionShapesTest {
     }
 
     @Test
+    fun testMatcherFromTryAsArgument() {
+        every { mock.callPrimitive(try { gt(10) } catch (e: Exception) { 0 }) } returns 1
+        assertEquals(1, mock.callPrimitive(11))
+        assertFailsWith<MokkeryRuntimeException> { mock.callPrimitive(0) }
+    }
+
+    @Test
+    fun testPlainValueFromCatchAsArgument() {
+        every { mock.callPrimitive(try { throwingValue(); gt(10) } catch (e: Exception) { 5 }) } returns 1
+        assertEquals(1, mock.callPrimitive(5))
+        assertFailsWith<MokkeryRuntimeException> { mock.callPrimitive(11) }
+    }
+
+    @Test
+    fun testMatcherFromTryInVariable() {
+        every {
+            val matcher = try { gt(10) } finally { }
+            mock.callPrimitive(not(matcher))
+        } returns 1
+        assertEquals(1, mock.callPrimitive(5))
+        assertFailsWith<MokkeryRuntimeException> { mock.callPrimitive(11) }
+    }
+
+    @Test
+    fun testMatcherFromTryInMatcherBuilder() {
+        every { mock.callPrimitive(gtFromTry()) } returns 1
+        assertEquals(1, mock.callPrimitive(11))
+        assertFailsWith<MokkeryRuntimeException> { mock.callPrimitive(0) }
+    }
+
+    @Test
+    fun testPlainValueFromCatchInMatcherBuilder() {
+        every { mock.callPrimitive(plainFromCatch()) } returns 1
+        assertEquals(1, mock.callPrimitive(5))
+        assertFailsWith<MokkeryRuntimeException> { mock.callPrimitive(11) }
+    }
+
+    @Test
+    fun testReturnFromTryInMatcherBuilder() {
+        every { mock.callPrimitive(returnFromTry(true)) } returns 1
+        every { mock.callPrimitive(returnFromTry(false)) } returns 2
+        assertEquals(1, mock.callPrimitive(11))
+        assertEquals(2, mock.callPrimitive(5))
+    }
+
+    @Test
+    fun testReturnFromTryInCtx() {
+        val flag = true
+        every {
+            mock.callPrimitive(ctx(1) {
+                try {
+                    if (flag) return@ctx gt(10)
+                    2
+                } catch (e: Exception) {
+                    0
+                }
+            })
+        } returns 1
+        assertEquals(1, mock.callPrimitive(11))
+        assertFailsWith<MokkeryRuntimeException> { mock.callPrimitive(2) }
+    }
+
+    @Test
+    fun testArrayFromTrySpreadIntoVararg() {
+        every { mock.callPrimitiveVarargs(1, *try { intArrayOf(7, 2) } catch (e: Exception) { intArrayOf() }) } returns 1
+        assertEquals(1, mock.callPrimitiveVarargs(1, 7, 2))
+        assertFailsWith<MokkeryRuntimeException> { mock.callPrimitiveVarargs(1, 7, 3) }
+    }
+
+    @Test
+    fun testTryAsCtxResult() {
+        every { mock.callPrimitive(ctx(1) { try { gt(10) } catch (e: Exception) { 0 } }) } returns 1
+        assertEquals(1, mock.callPrimitive(11))
+        assertFailsWith<MokkeryRuntimeException> { mock.callPrimitive(0) }
+    }
+
+    @Test
+    fun testTryAsExtResult() {
+        every { mock.callPrimitive(1.ext { try { gt(10) } catch (e: Exception) { this } }) } returns 1
+        assertEquals(1, mock.callPrimitive(11))
+        assertFailsWith<MokkeryRuntimeException> { mock.callPrimitive(1) }
+    }
+
+    @Test
+    fun testTryInsideIf() {
+        val flag = true
+        every { mock.callPrimitive(if (flag) try { gt(10) } catch (e: Exception) { 0 } else 5) } returns 1
+        assertEquals(1, mock.callPrimitive(11))
+        assertFailsWith<MokkeryRuntimeException> { mock.callPrimitive(5) }
+    }
+
+    @Test
+    fun testIfInsideTry() {
+        val flag = false
+        every { mock.callPrimitive(try { if (flag) gt(10) else lt(3) } catch (e: Exception) { 0 }) } returns 1
+        assertEquals(1, mock.callPrimitive(2))
+        assertFailsWith<MokkeryRuntimeException> { mock.callPrimitive(11) }
+    }
+
+    @Test
+    fun testMatcherReassignedInsideTry() {
+        every {
+            var matcher = gt(10)
+            try { matcher = lt(3) } catch (e: Exception) { }
+            mock.callPrimitive(matcher)
+        } returns 1
+        assertEquals(1, mock.callPrimitive(2))
+        assertFailsWith<MokkeryRuntimeException> { mock.callPrimitive(11) }
+    }
+
+    @Test
+    fun testVarargMatcherParamSpreadFromTryInMatcherBuilder() {
+        every { mock.callPrimitive(orFromTry(1, gt(10))) } returns 1
+        assertEquals(1, mock.callPrimitive(1))
+        assertEquals(1, mock.callPrimitive(11))
+        assertFailsWith<MokkeryRuntimeException> { mock.callPrimitive(5) }
+    }
+
+    @Test
+    fun testMatcherParamFromTryInMatcherBuilder() {
+        every { mock.callPrimitive(paramFromTry(gt(10))) } returns 1
+        assertEquals(1, mock.callPrimitive(11))
+        assertFailsWith<MokkeryRuntimeException> { mock.callPrimitive(5) }
+    }
+
+    @Test
+    fun testMatcherFromTryAsVarargElement() {
+        every { mock.callPrimitiveVarargs(1, try { gt(10) } catch (e: Exception) { 0 }) } returns 1
+        assertEquals(1, mock.callPrimitiveVarargs(1, 11))
+        assertFailsWith<MokkeryRuntimeException> { mock.callPrimitiveVarargs(1, 5) }
+    }
+
+    @Test
     fun testBuildersWithNullAndNonNullMatcherBranches() {
         every { mock.callNullable(matcherOrNull(gt(10), useNull = false)) } returns 1
         every { mock.callNullable(nullOrMatcher(useNull = true, gt(0))) } returns 2
+        every { mock.callNullable(nullOrMatcherFromTry(useNull = false, matcher = 5)) } returns 3
         assertEquals(1, mock.callNullable(11))
         assertEquals(2, mock.callNullable(null))
+        assertEquals(3, mock.callNullable(5))
         assertFailsWith<MokkeryRuntimeException> { mock.callNullable(-1) }
     }
 
@@ -298,11 +434,40 @@ class MatcherExpressionShapesTest {
     }
 }
 
+private fun throwingValue(): Int = error("fail")
+
+private fun MokkeryMatcherScope.gtFromTry(): Int = try {
+    gt(10)
+} catch (e: Exception) {
+    0
+}
+
+private fun MokkeryMatcherScope.plainFromCatch(): Int = try {
+    throwingValue()
+    gt(10)
+} catch (e: Exception) {
+    5
+}
+
+private fun MokkeryMatcherScope.returnFromTry(flag: Boolean): Int {
+    try {
+        if (flag) return gt(10)
+    } catch (e: Exception) {
+        return 0
+    }
+    return 5
+}
+
 context(@Matcher matcher: Int)
 private fun MokkeryMatcherScope.notContextMatcher(): Int = not(matcher)
 
 context(@Matcher matcher: Int)
 private fun MokkeryMatcherScope.notViaContextOf(): Int = not(contextOf<Int>())
+
+private fun <T> MokkeryMatcherScope.orFromTry(@Matcher first: T, @Matcher vararg others: T): T =
+    or(first, first, *try { others } catch (e: Exception) { others })
+
+private fun <T> MokkeryMatcherScope.paramFromTry(@Matcher matcher: T): T = try { matcher } catch (e: Exception) { matcher }
 
 private fun MokkeryMatcherScope.matcherOrNull(@Matcher matcher: Int, useNull: Boolean): Int? =
     if (useNull) null else matcher
@@ -311,3 +476,6 @@ private fun MokkeryMatcherScope.nullOrMatcher(useNull: Boolean, @Matcher matcher
     useNull -> null
     else -> matcher
 }
+
+private fun MokkeryMatcherScope.nullOrMatcherFromTry(useNull: Boolean, @Matcher matcher: Int): Int? =
+    try { if (useNull) null else matcher } catch (e: Exception) { null }
