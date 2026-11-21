@@ -14,6 +14,7 @@ import dev.mokkery.plugin.ir.transformer.templating.matcher.matcherArity
 import dev.mokkery.plugin.ir.transformer.templating.matcher.templatingSubstitutionMap
 import dev.mokkery.plugin.ir.transformer.templating.matcher.matcherFunctionKind
 import org.jetbrains.kotlin.descriptors.Modality
+import org.jetbrains.kotlin.ir.IrStatement
 import org.jetbrains.kotlin.ir.builders.IrBlockBodyBuilder
 import org.jetbrains.kotlin.ir.builders.IrBuilderWithScope
 import org.jetbrains.kotlin.ir.builders.createTmpVariable
@@ -23,14 +24,21 @@ import org.jetbrains.kotlin.ir.builders.irBoolean
 import org.jetbrains.kotlin.ir.builders.irGet
 import org.jetbrains.kotlin.ir.builders.irLong
 import org.jetbrains.kotlin.ir.builders.irString
+import org.jetbrains.kotlin.ir.declarations.IrClass
 import org.jetbrains.kotlin.ir.declarations.IrSimpleFunction
 import org.jetbrains.kotlin.ir.declarations.IrValueParameter
 import org.jetbrains.kotlin.ir.declarations.IrVariable
+import org.jetbrains.kotlin.ir.expressions.IrBlock
 import org.jetbrains.kotlin.ir.expressions.IrCall
 import org.jetbrains.kotlin.ir.expressions.IrExpression
 import org.jetbrains.kotlin.ir.expressions.IrFunctionExpression
+import org.jetbrains.kotlin.ir.expressions.IrGetValue
+import org.jetbrains.kotlin.ir.expressions.IrStatementOrigin
+import org.jetbrains.kotlin.ir.expressions.IrTypeOperator
+import org.jetbrains.kotlin.ir.expressions.IrTypeOperatorCall
 import org.jetbrains.kotlin.ir.expressions.IrVararg
 import org.jetbrains.kotlin.ir.expressions.IrVarargElement
+import org.jetbrains.kotlin.ir.expressions.IrWhen
 import org.jetbrains.kotlin.ir.expressions.impl.IrSpreadElementImpl
 import org.jetbrains.kotlin.ir.expressions.impl.IrVarargImpl
 import org.jetbrains.kotlin.ir.types.IrType
@@ -52,6 +60,9 @@ import org.jetbrains.kotlin.utils.memoryOptimizedMap
  * like in any other matcher position. A vararg parameter is passed with `varArgs` and a missing
  * argument with `defaultValue`.
  *
+ * Dispatch receivers are evaluated for real, so calling a mock while evaluating one is rejected at runtime -
+ * otherwise the mock would be called and the call would be recorded like a call performed by the tested code.
+ *
  * Runs on source IR, right after `ctx` and `ext` are inlined.
  */
 class TemplatingTransformer(
@@ -66,18 +77,20 @@ class TemplatingTransformer(
     private val materializeVarargFunction = referenced(MokkeryIr.Function.materializeVararg)
     private val checkMockMemberCallResultAccessFunction = referenced(MokkeryIr.Function.checkMockMemberCallResultAccess)
     private val checkMockFinalMemberCallFunction = referenced(MokkeryIr.Function.checkMockFinalMemberCall)
+    private val checkMockCallInReceiverFunction = referenced(MokkeryIr.Function.checkMockCallInReceiver)
 
     override fun visitCall(expression: IrCall): IrExpression {
         if (expression.symbol.owner.matcherFunctionKind() != null) return expression.wrapArgumentsWithMockCheck()
-        val receiver = expression.dispatchReceiver
-        val cls = receiver?.type?.getClass()
-        if (receiver == null || cls?.isFinalClass == true) return expression.applyTransformChildrenVoid()
+        if (expression.dispatchReceiver == null) return expression.applyTransformChildrenVoid()
+        // a dispatch receiver is evaluated for real, so a mock call in it would be performed and recorded
+        val receiver = expression.dispatchReceiver!!.wrapDispatchersWithReceiverCheck()
+        expression.dispatchReceiver = receiver
+        if (receiver.type.getClass()?.isFinalClass == true) return expression.templateArguments()
         if (expression.symbol.owner.modality == Modality.FINAL) {
             return expression
                 .wrapDispatcherWithMockCheck()
-                .applyTransformChildrenVoid()
+                .templateArguments()
         }
-        if (receiver is IrCall) receiver.transformChildrenVoid()
         val originalCall = when {
             expression.usesMatchers -> null
             else -> expression
@@ -195,8 +208,47 @@ class TemplatingTransformer(
         elements = elements,
     )
 
-    // the receiver is not necessarily a call - nested calls have to be found in any expression,
-    // for instance in a string concatenation or in vararg elements
+    // bodies of lambdas and local classes are templated like the block itself - a call in their statements
+    // is templated, and a template result returned from them into the receiver is rejected when it is accessed
+    private fun IrExpression.wrapDispatchersWithReceiverCheck(): IrExpression = transform(
+        transformer = object : IrElementTransformerVoid() {
+            override fun visitCall(expression: IrCall) = expression.transformPostfix {
+                wrapDispatcherWith(checkMockCallInReceiverFunction)
+            }
+
+            override fun visitFunctionExpression(expression: IrFunctionExpression): IrExpression =
+                expression.transform(this@TemplatingTransformer, null)
+
+            override fun visitClass(declaration: IrClass): IrStatement =
+                declaration.transform(this@TemplatingTransformer, null) as IrStatement
+        },
+        data = null
+    )
+
+    // `a.b()?.c()` is `{ val tmp = a.b(); when { tmp == null -> null; else -> tmp.c() } }`,
+    // so `a.b()` is a dispatch receiver only through the temporary variable
+    override fun visitBlock(expression: IrBlock): IrExpression {
+        val receiverVar = expression.safeCallDispatchReceiverVariable() ?: return super.visitBlock(expression)
+        receiverVar.initializer = receiverVar.initializer?.wrapDispatchersWithReceiverCheck()
+        for (index in 1..<expression.statements.size) {
+            expression.statements[index] = expression.statements[index].transform(this, null) as IrStatement
+        }
+        return expression
+    }
+
+    private fun IrBlock.safeCallDispatchReceiverVariable(): IrVariable? {
+        if (origin != IrStatementOrigin.SAFE_CALL) return null
+        val variable = statements.firstOrNull() as? IrVariable ?: return null
+        val call = (statements.getOrNull(1) as? IrWhen)?.branches?.lastOrNull()?.result as? IrCall ?: return null
+        val receiver = when (val dispatcher = call.dispatchReceiver) {
+            is IrTypeOperatorCall if dispatcher.operator == IrTypeOperator.IMPLICIT_CAST -> dispatcher.argument
+            else -> dispatcher
+        }
+        return variable.takeIf { (receiver as? IrGetValue)?.symbol == it.symbol }
+    }
+
+    // the expression is not necessarily a call - nested calls have to be found in any expression,
+    // for instance in a string concatenation, in vararg elements or in lambdas
     private fun IrExpression.wrapDispatchersWithMockCheck(): IrExpression = transform(
         transformer = object : IrElementTransformerVoid() {
             override fun visitCall(expression: IrCall) = expression.transformPostfix { wrapDispatcherWithMockCheck() }
@@ -204,14 +256,17 @@ class TemplatingTransformer(
         data = null
     )
 
-    private fun IrCall.wrapDispatcherWithMockCheck(): IrCall {
-        val dispatcher = dispatchReceiver ?: return this
-        if (dispatcher.type.getClass()?.isFinalClass == true) return this
-        val name = symbol.owner.name.asString()
-        val check = when (symbol.owner.modality) {
+    private fun IrCall.wrapDispatcherWithMockCheck(): IrCall = wrapDispatcherWith(
+        check = when (symbol.owner.modality) {
             Modality.FINAL -> checkMockFinalMemberCallFunction
             else -> checkMockMemberCallResultAccessFunction
         }
+    )
+
+    private fun IrCall.wrapDispatcherWith(check: IrSimpleFunction): IrCall {
+        val dispatcher = dispatchReceiver ?: return this
+        if (dispatcher.type.getClass()?.isFinalClass == true) return this
+        val name = symbol.owner.name.asString()
         dispatchReceiver = dispatcher.replaceDeclarationIrBuilder {
             irCall(func = check, type = dispatcher.type) {
                 arguments[0] = irGet(matcherScope)

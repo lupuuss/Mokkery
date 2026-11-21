@@ -20,6 +20,7 @@ import dev.mokkery.templating.ctx
 import dev.mokkery.templating.ext
 import dev.mokkery.verify
 import dev.mokkery.verify.VerifyMode.Companion.not
+import dev.mokkery.verifyNoMoreCalls
 import dev.mokkery.verifySuspend
 import kotlinx.coroutines.test.runTest
 import kotlin.test.BeforeTest
@@ -224,7 +225,7 @@ class TemplatingTest {
     @Test
     fun testFailsAccessingMockCallResultReturnedFromExt() {
         val mock = mock<RegularMethodsInterface>()
-        assertFailsWithResultAccessError("RegularMethodsInterface(1)", "callPrimitiveExtension") {
+        assertFailsWithMockCallInReceiver("RegularMethodsInterface(1)", "callPrimitiveExtension") {
             verify { mock.ext { 1.callPrimitiveExtension() }.toString() }
         }
     }
@@ -889,5 +890,164 @@ class TemplatingTest {
 
     open class FinalMemberHolder {
         fun finalCall(value: Int) = value
+    }
+
+    private interface ChainTarget {
+        fun call(value: Int): Int
+    }
+
+    private interface ChainProvider {
+        fun next(): ChainProvider
+        fun target(id: Int): ChainTarget
+        val targetProperty: ChainTarget
+        fun nullableTarget(id: Int): ChainTarget?
+        fun anyTarget(id: Int): Any
+        fun runner(): Runner
+        val name: String
+    }
+
+    private interface IdProvider {
+        fun id(): Int
+    }
+
+    private open class TargetHolder(private val target: ChainTarget) {
+        open fun targetById(id: Int): ChainTarget = target
+    }
+
+    @Test
+    fun testFailsWhenMockIsCalledInReceiverOfMockCall() {
+        val provider = mock<ChainProvider>()
+        val target = mock<ChainTarget>()
+        every { provider.next() } returns provider
+        every { provider.target(7) } returns target
+        every { provider.targetProperty } returns target
+        every { provider.nullableTarget(7) } returns target
+        every { provider.anyTarget(7) } returns target
+        assertFailsWithMockCallInReceiver("ChainProvider(1)", "target") {
+            every { provider.target(7).call(any()) } returns 1
+        }
+        assertFailsWithMockCallInReceiver("ChainProvider(1)", "next") {
+            every { provider.next().next().target(7).call(any()) } returns 1
+        }
+        assertFailsWithMockCallInReceiver("ChainProvider(1)", "get targetProperty") {
+            verify { provider.targetProperty.call(1) }
+        }
+        assertFailsWithMockCallInReceiver("ChainProvider(1)", "nullableTarget") {
+            every { provider.nullableTarget(7)!!.call(2) } returns 2
+        }
+        assertFailsWithMockCallInReceiver("ChainProvider(1)", "anyTarget") {
+            every { (provider.anyTarget(7) as ChainTarget).call(3) } returns 3
+        }
+        assertFailsWithResultAccessError("ChainProvider(1)", "target") {
+            every { provider.let { it.target(7) }.call(4) } returns 4
+        }
+        assertFailsWithMockCallInReceiver("ChainProvider(1)", "nullableTarget") {
+            every { provider.nullableTarget(7)?.call(5) } returns 5
+        }
+        assertFailsWithMockCallInReceiver("ChainProvider(1)", "nullableTarget") {
+            every { (provider.nullableTarget(7) ?: target).call(7) } returns 7
+        }
+    }
+
+    @Test
+    fun testTemplatesMockCallsInStatementsOfLambdasInReceivers() {
+        val target = mock<ChainTarget> { every { call(any()) } returns 1 }
+        target.call(1)
+        verify { Runner().openRun { target.call(1); Runner() }.finalRun { } }
+        assertFailsWith<AssertionError> {
+            verify { Runner().openRun { target.call(2); Runner() }.finalRun { } }
+        }
+    }
+
+    @Test
+    fun testFailsWhenMockCallResultIsReturnedFromLambdaOrLocalClassIntoReceiver() {
+        val provider = mock<ChainProvider>()
+        val target = mock<ChainTarget>()
+        every { provider.target(7) } returns target
+        assertFailsWithResultAccessError("ChainProvider(1)", "target") {
+            every { Runner().openRun { provider.target(7) }.call(1) } returns 1
+        }
+        assertFailsWithResultAccessError("ChainProvider(1)", "target") {
+            every { (object { fun get() = provider.target(7) }).get().call(1) } returns 1
+        }
+        verifyNoMoreCalls(provider)
+    }
+
+    @Test
+    fun testAcceptsSafeCallsOnNonMockReceivers() {
+        val target = mock<ChainTarget>()
+        val holder: TargetHolder? = TargetHolder(target)
+        every { holder?.targetById(7)?.call(any()) } returns 1
+        assertEquals(1, target.call(2))
+    }
+
+    private interface SuspendChainProvider {
+        suspend fun target(id: Int): ChainTarget
+    }
+
+    @Test
+    fun testFailsWhenMockIsCalledInReceiverOfSuspendMockCall() = runTest {
+        val provider = mock<SuspendChainProvider>()
+        val target = mock<ChainTarget>()
+        everySuspend { provider.target(7) } returns target
+        val error = assertFailsWith<MokkeryRuntimeException> { verifySuspend { provider.target(7).call(1) } }
+        assertEquals(
+            "Mock calls are not allowed in receivers inside `every` or `verify`, but `target` is called on SuspendChainProvider(1).",
+            error.message
+        )
+        verifyNoMoreCalls(provider)
+    }
+
+    @Test
+    fun testFailsWhenMockIsCalledInArgumentsOfReceiver() {
+        val ids = mock<IdProvider>()
+        val target = mock<ChainTarget>()
+        every { ids.id() } returns 7
+        assertFailsWithMockCallInReceiver("IdProvider(1)", "id") {
+            every { TargetHolder(target).targetById(ids.id()).call(1) } returns 1
+        }
+    }
+
+    @Test
+    fun testFailsWhenMockIsCalledInReceiverOfMembersOfNonMocks() {
+        val provider = mock<ChainProvider>()
+        val target = mock<ChainTarget> { every { call(any()) } returns 1 }
+        every { provider.runner() } returns Runner()
+        every { provider.name } returns "name"
+        target.call(1)
+        assertFailsWithMockCallInReceiver("ChainProvider(1)", "runner") {
+            verify { provider.runner().openRun { target.call(1) } }
+        }
+        assertFailsWithMockCallInReceiver("ChainProvider(1)", "runner") {
+            verify { provider.runner().finalRun { target.call(1) } }
+        }
+        assertFailsWithMockCallInReceiver("ChainProvider(1)", "get name") {
+            verify { provider.name.length }
+        }
+    }
+
+    @Test
+    fun testDoesNotRecordRejectedMockCallsInReceivers() {
+        val provider = mock<ChainProvider>()
+        val target = mock<ChainTarget>()
+        every { provider.target(7) } returns target
+        assertFailsWithMockCallInReceiver("ChainProvider(1)", "target") {
+            every { provider.target(7).call(any()) } returns 1
+        }
+        verifyNoMoreCalls(provider)
+    }
+
+    @Test
+    fun testAcceptsMocksReturnedByNonMocksInReceivers() {
+        val target = mock<ChainTarget>()
+        every { TargetHolder(target).targetById(7).call(any()) } returns 1
+        assertEquals(1, target.call(2))
+    }
+
+    private fun assertFailsWithMockCallInReceiver(receiver: String, functionName: String, block: () -> Unit) {
+        assertMokkeryError(
+            "Mock calls are not allowed in receivers inside `every` or `verify`, but `$functionName` is called on $receiver.",
+            block = block
+        )
     }
 }

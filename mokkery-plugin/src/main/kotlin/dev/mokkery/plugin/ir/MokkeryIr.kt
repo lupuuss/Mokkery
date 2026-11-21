@@ -97,6 +97,7 @@ object MokkeryIr {
         val requireTemplate by dev_mokkery_internal_templating.refFunction
         val checkMockMemberCallResultAccess by dev_mokkery_internal_templating.refFunction
         val checkMockFinalMemberCall by dev_mokkery_internal_templating.refFunction
+        val checkMockCallInReceiver by dev_mokkery_internal_templating.refFunction
         val instanceFactoryScope by dev_mokkery_internal_factory.refFunction
         val suiteScope by dev_mokkery_internal.refFunction
         val suiteContext by dev_mokkery_internal.refFunction

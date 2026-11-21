@@ -6,6 +6,7 @@ import dev.mokkery.MokkeryInstanceScope
 import dev.mokkery.context.Function
 import dev.mokkery.internal.FunctionCannotBeMockedException
 import dev.mokkery.internal.MockCallExpectedException
+import dev.mokkery.internal.MockCallInReceiverException
 import dev.mokkery.internal.MockFinalMemberCallException
 import dev.mokkery.internal.MockMemberCallResultAccessException
 import dev.mokkery.internal.context.functions
@@ -43,6 +44,18 @@ internal fun <T : Any> MokkeryTemplatingScope.checkMockMemberCallResultAccess(ob
     if (!isClosed && obj.isMock) {
         val scope = obj.requireInstanceScope()
         throw MockMemberCallResultAccessException(
+            receiver = scope.shortInstanceIdString,
+            functionName = rawFunctionName.renderRawFunctionName(scope),
+        )
+    }
+    return obj
+}
+
+@PublishedApi
+internal fun <T : Any> MokkeryTemplatingScope.checkMockCallInReceiver(obj: T, rawFunctionName: String): T {
+    if (!isClosed && obj.isMock) {
+        val scope = obj.requireInstanceScope()
+        throw MockCallInReceiverException(
             receiver = scope.shortInstanceIdString,
             functionName = rawFunctionName.renderRawFunctionName(scope),
         )

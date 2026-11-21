@@ -131,6 +131,13 @@ internal class MockMemberCallResultAccessException(
         """.trimIndent()
 )
 
+internal class MockCallInReceiverException(
+    receiver: String,
+    functionName: String,
+) : MokkeryRuntimeException(
+    "Mock calls are not allowed in receivers inside `every` or `verify`, but `$functionName` is called on $receiver."
+)
+
 internal class MockFinalMemberCallException(
     receiver: String,
     functionName: String,
