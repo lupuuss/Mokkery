@@ -15,6 +15,7 @@ import dev.mokkery.templating.ctx
 import dev.mokkery.templating.ext
 import dev.mokkery.verify
 import dev.mokkery.test.ComplexArgsInterface
+import dev.mokkery.test.RegularMethodsInterface
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -414,6 +415,13 @@ class MatcherExpressionShapesTest {
     }
 
     @Test
+    fun testBlockBodiedUnitBuilder() {
+        val unitMock = mock<RegularMethodsInterface>()
+        every { unitMock.callUnit(unitBuilder()) } returns Unit
+        assertEquals(Unit, unitMock.callUnit(Unit))
+    }
+
+    @Test
     fun testBuildersWithNullAndNonNullMatcherBranches() {
         every { mock.callNullable(matcherOrNull(gt(10), useNull = false)) } returns 1
         every { mock.callNullable(nullOrMatcher(useNull = true, gt(0))) } returns 2
@@ -433,6 +441,8 @@ class MatcherExpressionShapesTest {
         assertEquals(2, mock.callNullable(null))
     }
 }
+
+private fun MokkeryMatcherScope.unitBuilder() {}
 
 private fun throwingValue(): Int = error("fail")
 
