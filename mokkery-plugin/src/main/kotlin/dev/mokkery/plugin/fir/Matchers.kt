@@ -30,7 +30,13 @@ fun FirFunctionSymbol<*>.hasMatcherScope(): Boolean = hasScope { it.isMokkeryMat
 fun FirFunctionSymbol<*>.hasTemplatingScope(): Boolean = hasScope { it.isMokkeryTemplatingScope() }
 
 private inline fun FirFunctionSymbol<*>.hasScope(isScope: (ConeKotlinType) -> Boolean): Boolean {
-    return signatureOwner.dispatchReceiverType?.let(isScope) == true || signatureParameters().any { isScope(it.second) }
+    return signatureOwner.dispatchReceiverType?.let(isScope) == true || scopeParameters().any { isScope(it.second) }
+}
+
+// a setter's value parameter carries the value of the property, so it is never a scope
+private fun FirFunctionSymbol<*>.scopeParameters(): List<Pair<FirBasedSymbol<*>, ConeKotlinType>> = when {
+    this is FirPropertyAccessorSymbol && isSetter -> signatureParameters().filter { it.first !in valueParameterSymbols }
+    else -> signatureParameters()
 }
 
 fun FirBasedSymbol<*>.acceptsMatcher(session: FirSession): Boolean = hasAnnotation(matcherAnnotation, session)

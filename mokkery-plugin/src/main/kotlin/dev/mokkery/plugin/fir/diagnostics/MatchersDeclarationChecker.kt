@@ -77,7 +77,10 @@ class MatchersDeclarationChecker(
 
     context(context: CheckerContext, reporter: DiagnosticReporter)
     private fun checkMatcherScopeTypes(declaration: FirFunction) {
-        declaration.ownParameters().forEach { (symbol, type) ->
+        // a setter's value parameter carries the value of the property, and its receiver and context parameters
+        // are shared with the getter, which reports them
+        if (declaration is FirPropertyAccessor && declaration.isSetter) return
+        declaration.symbol.signatureParameters().forEach { (symbol, type) ->
             when {
                 type.isMarkedNullable && type.isMokkeryMatcherScope() && declaration.declaresTypeOf(symbol) -> {
                     reporter.reportOn(symbol.source, Diagnostics.MATCHER_SCOPE_MUST_NOT_BE_NULLABLE)

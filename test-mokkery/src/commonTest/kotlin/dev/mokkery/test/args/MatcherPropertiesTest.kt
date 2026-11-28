@@ -93,6 +93,22 @@ class MatcherPropertiesTest {
         assertEquals(1, mock.callPrimitive(1))
         assertFailsWith<MokkeryRuntimeException> { mock.callPrimitive(2) }
     }
+
+    @Test
+    fun testMatcherScopeStoredInPropertyByMatcherBuilder() {
+        every { mock.callPrimitive(greaterThanOneStoringScope) } returns 1
+        assertEquals(1, mock.callPrimitive(2))
+        assertFailsWith<MokkeryRuntimeException> { mock.callPrimitive(1) }
+    }
+
+    @Test
+    fun testMatcherScopeStoredInPropertyInTemplatingBlock() {
+        every {
+            storedScope = this
+            mock.callPrimitive(1)
+        } returns 1
+        assertEquals(1, mock.callPrimitive(1))
+    }
 }
 
 private val MokkeryMatcherScope.greaterThanOne: Int
@@ -118,3 +134,10 @@ context(scope: MokkeryMatcherScope, @Matcher value: Int)
 private val negatedContext: Int
     get() = scope.not(value)
 
+private lateinit var storedScope: MokkeryMatcherScope
+
+private val MokkeryMatcherScope.greaterThanOneStoringScope: Int
+    get() {
+        storedScope = this
+        return gt(1)
+    }

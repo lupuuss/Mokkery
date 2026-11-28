@@ -6,8 +6,11 @@ import dev.mokkery.plugin.core.ir.transformer.referencedDefaultType
 import dev.mokkery.plugin.core.ir.transformer.referencedSymbol
 import dev.mokkery.plugin.ir.MokkeryIr
 import org.jetbrains.kotlin.ir.declarations.IrFunction
+import org.jetbrains.kotlin.ir.declarations.IrParameterKind
+import org.jetbrains.kotlin.ir.declarations.IrSimpleFunction
 import org.jetbrains.kotlin.ir.declarations.IrValueParameter
 import org.jetbrains.kotlin.ir.util.hasAnnotation
+import org.jetbrains.kotlin.ir.util.isSetter
 import org.jetbrains.kotlin.name.SpecialNames
 
 enum class MatcherFunctionKind(val isIntrinsic: Boolean) {
@@ -35,7 +38,11 @@ fun IrFunction.matcherScopeParameter(): IrValueParameter = matcherScopeParameter
 context(scope: TransformerScope)
 fun IrFunction.matcherScopeParameterOrNull(): IrValueParameter? {
     val matcherScopeType = referencedDefaultType(MokkeryIr.Class.MokkeryMatcherScope)
-    return parameters.firstOrNull { it.type == matcherScopeType }
+    // a setter's value parameter carries the value of the property, so it is never the scope of a matcher
+    val isSetter = (this as? IrSimpleFunction)?.isSetter == true
+    return parameters.firstOrNull {
+        it.type == matcherScopeType && !(isSetter && it.kind == IrParameterKind.Regular)
+    }
 }
 
 context(scope: TransformerScope)

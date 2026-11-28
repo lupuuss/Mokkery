@@ -13,3 +13,7 @@
 /MustNotDeclareFunctionsAcceptingMokkeryTemplatingScope.kt:(474,483): error: Extracting templating to separate functions is currently illegal. Templating must be performed directly inside lambda passed to `every`/`verify`.
 
 /MustNotDeclareFunctionsAcceptingMokkeryTemplatingScope.kt:(548,557): error: Extracting templating to separate functions is currently illegal. Templating must be performed directly inside lambda passed to `every`/`verify`.
+
+/MustNotDeclareFunctionsAcceptingMokkeryTemplatingScope.kt:(611,620): error: Extracting templating to separate functions is currently illegal. Templating must be performed directly inside lambda passed to `every`/`verify`.
+
+/MustNotDeclareFunctionsAcceptingMokkeryTemplatingScope.kt:(625,638): error: Extracting templating to separate functions is currently illegal. Templating must be performed directly inside lambda passed to `every`/`verify`.

@@ -18,3 +18,9 @@ open class Holder {
     open val MokkeryMatcherScope.openProperty: Int
         <!MATCHER_MUST_BE_FINAL!>get() = gt(1)<!>
 }
+
+lateinit var scopeVariable: MokkeryMatcherScope
+
+class ScopeVariableHolder {
+    lateinit var scope: MokkeryMatcherScope
+}

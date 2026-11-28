@@ -23,3 +23,9 @@ val MokkeryTemplatingScope.fooProperty: Int
 context(ctx: MokkeryTemplatingScope)
 val buzzProperty: Int
     <!TEMPLATING_CANNOT_BE_EXTRACTED_TO_FUNCTIONS!>get() = 1<!>
+
+var MokkeryTemplatingScope.mutableProperty: Int
+    <!TEMPLATING_CANNOT_BE_EXTRACTED_TO_FUNCTIONS!>get() = 1<!>
+    <!TEMPLATING_CANNOT_BE_EXTRACTED_TO_FUNCTIONS!>set(value) {}<!>
+
+var templatingScopeVariable: MokkeryTemplatingScope? = null

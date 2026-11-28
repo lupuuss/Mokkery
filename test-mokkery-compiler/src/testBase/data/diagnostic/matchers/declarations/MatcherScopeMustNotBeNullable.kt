@@ -16,6 +16,15 @@ fun MokkeryMatcherScope.nonNullReceiver(): Int = 1
 
 data class NullableScopeHolder(<!MATCHER_SCOPE_MUST_NOT_BE_NULLABLE!>val scope: MokkeryMatcherScope?<!>)
 
+var nullableScopeVariable: MokkeryMatcherScope? = null
+
+class NullableScopeVariableHolder {
+    var scope: MokkeryMatcherScope? = null
+        set(value) {
+            field = value
+        }
+}
+
 fun nullableScopeInInlinedLambdas(): Int {
     val nullableScope: MokkeryMatcherScope? = null
     nullableScope.let { it }
