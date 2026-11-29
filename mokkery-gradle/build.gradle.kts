@@ -12,7 +12,7 @@ plugins {
 dependencies {
     compileOnly(kotlin("gradle-plugin"))
     compileOnly(libs.kotlin.stdlib)
-    api(project(":mokkery-core"))
+    api("dev.mokkery:mokkery-core:$version")
     api(project(":mokkery-core-tooling"))
 }
 

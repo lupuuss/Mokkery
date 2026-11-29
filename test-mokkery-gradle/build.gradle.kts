@@ -1,5 +1,6 @@
 @file:Suppress("UnstableApiUsage")
 
+import org.gradle.api.initialization.IncludedBuild
 import org.jetbrains.kotlin.konan.target.HostManager
 import org.jetbrains.kotlin.konan.target.KonanTarget
 
@@ -45,12 +46,13 @@ val functionalTest = testing.suites.create<JvmTestSuite>("functionalTest") {
                 .dir(project.isolated.rootProject.projectDirectory.dir("build/testing-repository"))
                 .withPropertyName("testingRepository")
                 .withPathSensitivity(PathSensitivity.RELATIVE)
-            dependsOnPublishMultiplatformTo(":mokkery-core", repoName)
-            dependsOnPublishMultiplatformTo(":mokkery-runtime", repoName)
-            dependsOnPublishMultiplatformTo(":mokkery-coroutines", repoName)
+            val runtimeBuild = gradle.includedBuild(RuntimeBuildDir)
+            dependsOnPublishMultiplatformTo(runtimeBuild, ":mokkery-core", repoName)
+            dependsOnPublishMultiplatformTo(runtimeBuild, ":mokkery-runtime", repoName)
+            dependsOnPublishMultiplatformTo(runtimeBuild, ":mokkery-coroutines", repoName)
             dependsOnGradlePublishTo(":mokkery-gradle", repoName, "Mokkery")
             dependsOnPublishTo(":mokkery-core-tooling", repoName)
-            dependsOnPublishTo(":mokkery-plugin", repoName)
+            dependsOn(project(":mokkery-plugin").tasks.named("publishAllPublicationsTo${repoName.toRepoInTaskName()}"))
         }
     }
     dependencies {
@@ -81,12 +83,10 @@ private fun Test.dependsOnGradlePublishTo(project: String, repoName: String, plu
     dependsOn(project(project).tasks.named("publish${pluginPublicationName}PluginMarkerMavenPublicationTo$repoInTaskName"))
 }
 
-private fun Test.dependsOnPublishMultiplatformTo(project: String, repoName: String) {
+private fun Test.dependsOnPublishMultiplatformTo(build: IncludedBuild, project: String, repoName: String) {
     val repoInTaskName = repoName.toRepoInTaskName()
     fun dependsOnPublishPublicationTo(name: String) = dependsOn(
-        project(project)
-            .tasks
-            .named("publish${name}PublicationTo$repoInTaskName")
+        build.task("$project:publish${name}PublicationTo$repoInTaskName")
     )
 
     dependsOnPublishPublicationTo("KotlinMultiplatform")

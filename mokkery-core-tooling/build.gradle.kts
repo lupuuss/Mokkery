@@ -15,7 +15,7 @@ kotlin {
 }
 
 dependencies {
-    api(project(":mokkery-core"))
+    api("dev.mokkery:mokkery-core:$version")
     compileOnly(libs.kotlin.stdlib)
     testImplementation(kotlin("test"))
 }

@@ -2,14 +2,18 @@
 
 import org.jetbrains.kotlin.gradle.ExperimentalKotlinGradlePluginApi
 import org.jetbrains.kotlin.gradle.ExperimentalWasmDsl
+import org.jetbrains.kotlin.gradle.plugin.getKotlinPluginVersion
 import org.jetbrains.kotlin.gradle.targets.wasm.wasmtime.WasmtimeEnvSpec
 import org.jetbrains.kotlin.gradle.targets.wasm.wasmtime.WasmtimePlugin
+import org.jetbrains.kotlin.tooling.core.KotlinToolingVersion
 
 
 plugins {
     kotlin("multiplatform")
     id("mokkery-base")
 }
+
+val isKgp25OrNewer = getKotlinPluginVersion().let { KotlinToolingVersion(it) >= KotlinToolingVersion("2.5.0-dev-0") }
 
 kotlin {
 
@@ -35,7 +39,8 @@ kotlin {
     }
     @OptIn(ExperimentalWasmDsl::class)
     wasmWasi {
-        wasmtime()
+        // wasmtime() is available since KGP 2.5; the runtime build uses the minimum supported KGP
+        if (isKgp25OrNewer) wasmtime() else nodejs()
     }
 
     iosX64()
@@ -67,7 +72,9 @@ kotlin {
     }
 }
 
-@OptIn(ExperimentalWasmDsl::class)
-plugins.withType<WasmtimePlugin> {
-    the<WasmtimeEnvSpec>().version.set("50.0.1")
+if (isKgp25OrNewer) {
+    @OptIn(ExperimentalWasmDsl::class)
+    plugins.withType<WasmtimePlugin> {
+        the<WasmtimeEnvSpec>().version.set("50.0.1")
+    }
 }

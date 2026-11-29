@@ -14,9 +14,9 @@ kotlin {
 }
 
 dependencies {
-    kotlinCompilerPluginClasspath(project(":mokkery-plugin"))
-    kotlinNativeCompilerPluginClasspath(project(":mokkery-plugin"))
+    kotlinCompilerPluginClasspath("dev.mokkery:mokkery-plugin:$version")
+    kotlinNativeCompilerPluginClasspath("dev.mokkery:mokkery-plugin:$version")
     commonMainApi(project(":mokkery-core"))
-    commonMainCompileOnly(libs.kotlin.stdlib)
+    commonMainCompileOnly(kotlin("stdlib"))
     commonTestImplementation(kotlin("test"))
 }

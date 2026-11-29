@@ -8,9 +8,10 @@ plugins {
 pluginDevKit {
     componentRegistrar = "dev.mokkery.plugin.MokkeryCompilerPluginRegistrar"
     commandLineProcessor = "dev.mokkery.plugin.MokkeryCommandLineProcessor"
-    companionLibrary(project(":mokkery-runtime"))
+    companionLibrary("mokkery-runtime")
     versionHierarchy {
         splitDev(2, 5)
+        splitDev(2, 4, 20)
     }
 }
 
@@ -28,7 +29,7 @@ kotlin {
     sourceSets.commonMain {
         kotlin.srcDir("src/main/kotlin")
         dependencies {
-            implementation(project(":mokkery-core"))
+            implementation("dev.mokkery:mokkery-core:$version")
             implementation(project(":mokkery-core-tooling"))
             implementation(project(":mokkery-core-plugin"))
         }

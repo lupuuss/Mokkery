@@ -12,7 +12,7 @@ kotlin {
     sourceSets.commonMain {
         kotlin.srcDir("src/main/kotlin")
         dependencies {
-            implementation(project(":mokkery-core"))
+            implementation("dev.mokkery:mokkery-core:$version")
             implementation(project(":mokkery-core-tooling"))
         }
     }

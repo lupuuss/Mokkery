@@ -7,13 +7,12 @@ pluginManagement {
         gradlePluginPortal()
         google()
         mavenCentral()
-        maven("https://packages.jetbrains.team/maven/p/compiler-plugin-dev-kit/eap")
     }
 }
 
 plugins {
     id("org.gradle.toolchains.foojay-resolver") version "1.0.0"
-    id("org.jetbrains.kotlin.compiler.plugin.devkit") version "0.0.4-dev-402"
+    id("org.jetbrains.kotlin.compiler.plugin.devkit") version "0.1.0"
 }
 
 toolchainManagement {
@@ -30,17 +29,16 @@ dependencyResolutionManagement {
     repositories {
         google()
         mavenCentral()
-        maven("https://packages.jetbrains.team/maven/p/compiler-plugin-dev-kit/eap")
     }
 }
 includeBuild("build-mokkery")
-include(":mokkery-core")
+pluginDevKit {
+    includeBuildWithChecks("runtime-build")
+}
 include(":mokkery-core-plugin")
 include(":mokkery-core-tooling")
 include(":mokkery-gradle")
 include(":mokkery-plugin")
-include(":mokkery-runtime")
-include(":mokkery-coroutines")
 include(":test-mokkery")
 include(":test-mokkery-gradle")
 include(":test-mokkery-performance")

@@ -1,5 +1,5 @@
 [versions]
-kotlinMininumSupported = "2.5.0-RC2"
+kotlinMininumSupported = "2.4.0"
 kotlin = "2.5.0-RC2"
 kotlinx-coroutines = "1.10.2"
 intellij-kotlinx-coroutines = "1.10.2-intellij-1"
@@ -10,7 +10,7 @@ dokka = "2.2.0"
 poko = "0.23.2"
 vanniktech-publish-plugin = "0.37.0"
 gradle-portal-publish = "2.2.1"
-devkit = "0.0.4-dev-402"
+devkit = "0.1.0"
 
 [plugins]
 dokka = { id = "org.jetbrains.dokka", version.ref = "dokka" }
@@ -23,6 +23,7 @@ gradle-portal-publish = { id = "com.gradle.plugin-publish", version.ref = "gradl
 [libraries]
 devkit-plugins = { module = "org.jetbrains.kotlin.compiler.plugin.devkit:plugins", version.ref = "devkit" }
 kotlin-plugin = { module = "org.jetbrains.kotlin:kotlin-gradle-plugin", version.ref = "kotlin" }
+kotlin-plugin-minimum = { module = "org.jetbrains.kotlin:kotlin-gradle-plugin", version.ref = "kotlinMininumSupported" }
 kotlin-stdlib = { module = "org.jetbrains.kotlin:kotlin-stdlib", version.ref = "kotlin" }
 kotlin-test-junit5 = { module = "org.jetbrains.kotlin:kotlin-test-junit5", version.ref = "kotlin" }
 

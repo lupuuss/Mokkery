@@ -15,8 +15,8 @@ kotlin {
 
 dependencies {
     kotlinCompilerPluginClasspath(project(":mokkery-plugin"))
-    implementation(project(":mokkery-core"))
-    implementation(project(":mokkery-runtime"))
+    implementation("dev.mokkery:mokkery-core:$version")
+    implementation("dev.mokkery:mokkery-runtime:$version")
     implementation(libs.kotlinx.benchmark.runtime)
 }
 

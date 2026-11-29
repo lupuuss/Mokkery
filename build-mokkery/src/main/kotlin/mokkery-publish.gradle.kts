@@ -18,7 +18,7 @@ loadLocalProperties()
 
 dokka.dokkaSourceSets.configureEach {
     sourceLink {
-        localDirectory = project.isolated.rootProject.projectDirectory.asFile
+        localDirectory = project.mokkeryRootDir.asFile
         remoteUrl = URI("${GitHttpsUrl}/tree/master")
         remoteLineSuffix ="#L"
     }
@@ -32,7 +32,9 @@ publishing.repositories {
 }
 
 mavenPublishing {
-    val isCentralPublishing = gradle.startParameter.taskNames.any { it.contains("MavenCentral") }
+    // An included build (the runtime build) doesn't get the requested task names, so they're taken from the outermost build
+    val requestedTaskNames = generateSequence(gradle) { it.parent }.last().startParameter.taskNames
+    val isCentralPublishing = requestedTaskNames.any { it.contains("MavenCentral") }
     coordinates(project.group.toString(), project.name, project.version.toString())
     // keeps signing, source jar and doc jar configured only for Maven Central
     if (isCentralPublishing) {
