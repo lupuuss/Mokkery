@@ -24,13 +24,6 @@ dokka.dokkaSourceSets.configureEach {
     }
 }
 
-publishing.repositories {
-    maven {
-        name = testingRepoName
-        url = project.testingRepoUrl
-    }
-}
-
 mavenPublishing {
     // An included build (the runtime build) doesn't get the requested task names, so they're taken from the outermost build
     val requestedTaskNames = generateSequence(gradle) { it.parent }.last().startParameter.taskNames

@@ -10,10 +10,7 @@ import org.jetbrains.kotlin.gradle.plugin.SubpluginOption
 import org.jetbrains.kotlin.gradle.tasks.AbstractKotlinCompile
 import org.jetbrains.kotlin.gradle.tasks.CompilerPluginOptions
 import org.jetbrains.kotlin.gradle.tasks.KotlinNativeCompile
-import java.net.URI
 import java.util.*
-
-const val testingRepoName = "testing"
 
 /**
  * Root directory of the Mokkery repository. The runtime libraries are built by a separate build rooted at [RuntimeBuildDir].
@@ -25,12 +22,6 @@ val Project.mokkeryRootDir: Directory
     }
 
 const val RuntimeBuildDir = "runtime-build"
-
-val Project.testingRepoUrl: URI
-    get() = mokkeryRootDir
-        .dir("build/testing-repository")
-        .asFile
-        .toURI()
 
 @Suppress("UnstableApiUsage")
 fun Project.loadLocalProperties() {

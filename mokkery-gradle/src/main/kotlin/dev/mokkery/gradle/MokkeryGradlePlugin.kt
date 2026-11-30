@@ -4,12 +4,10 @@ package dev.mokkery.gradle
 
 import dev.mokkery.internal.MokkeryConfig
 import dev.mokkery.internal.MokkeryConfig.RUNTIME_DEPENDENCY
-import dev.mokkery.internal.MokkeryConfig.VERSION
 import dev.mokkery.internal.options.MokkeryOptionProjection
 import dev.mokkery.internal.options.MokkeryOptions
 import dev.mokkery.internal.options.MokkeryOptionsContainer
 import org.gradle.api.Project
-import org.jetbrains.kotlin.gradle.plugin.SubpluginArtifact
 import org.jetbrains.kotlin.gradle.plugin.kotlinToolingVersion
 import org.jetbrains.kotlin.tooling.core.KotlinToolingVersion
 import org.jetbrains.kotlin.tooling.core.toKotlinVersion
@@ -58,16 +56,6 @@ public class MokkeryGradlePlugin : BaseMokkeryGradlePlugin() {
             }
         }
         super.apply(target)
-    }
-
-    override fun getCompilerPluginId(): String = MokkeryConfig.PLUGIN_ID
-
-    override fun getPluginArtifact(): SubpluginArtifact {
-        return SubpluginArtifact(
-            groupId = MokkeryConfig.GROUP,
-            artifactId = MokkeryConfig.PLUGIN_ARTIFACT_ID,
-            version = VERSION,
-        )
     }
 
     private fun Project.checkKotlinSetup() {

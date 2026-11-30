@@ -5,7 +5,7 @@ import org.jetbrains.kotlin.gradle.dsl.KotlinVersion
 plugins {
     id("mokkery-jvm")
     id("mokkery-publish")
-    id("com.github.gmazzo.buildconfig")
+    id("org.jetbrains.kotlin.compiler.plugin.devkit.gradle-plugin")
     alias(libs.plugins.gradle.portal.publish)
 }
 
@@ -16,12 +16,22 @@ dependencies {
     api(project(":mokkery-core-tooling"))
 }
 
+// The DevKit runtime that `DevKitSupportPlugin` comes from targets Java 17
+mokkeryBase {
+    javaVersion = JavaVersion.VERSION_17
+}
+
 kotlin {
     explicitApi()
     setKotlinCompatibility(KotlinVersion.KOTLIN_2_2)
     sourceSets.all {
         languageSettings.optIn("dev.mokkery.annotations.InternalMokkeryApi")
     }
+}
+
+pluginDevKit {
+    compilerPlugin(project(":mokkery-plugin"))
+    companionLibrary("mokkery-runtime")
 }
 
 gradlePlugin {

@@ -1,7 +1,7 @@
 package dev.mokkery.gradle
 
-import dev.mokkery.internal.MokkeryConfig
 import org.intellij.lang.annotations.Language
+import org.jetbrains.kotlin.compiler.plugin.devkit.test.TEST_COMPILER_VERSION
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import org.junit.jupiter.params.ParameterizedTest
@@ -19,8 +19,8 @@ class MokkeryIncrementalCompilationFunctionalTest {
     private val jvm = Target.Jvm
 
     @Test
-    fun `recompiles every mock of a type that gained a member on the current Kotlin version`() {
-        val build = jvm.project(MokkeryConfig.COMPILED_KOTLIN_VERSION)
+    fun `recompiles every mock of a type that gained a member`() {
+        val build = jvm.project()
         build.build(jvm.testTask)
 
         build.file(jvm.mainSource("Shared"), sharedInterface(extraMember = addedMember))
@@ -360,7 +360,7 @@ class MokkeryIncrementalCompilationFunctionalTest {
         build.build(target.testTask)
     }
 
-    private fun Target.project(kotlinVersion: String = MokkeryConfig.MINIMUM_KOTLIN_VERSION) = incrementalBuild(projectDir) {
+    private fun Target.project(kotlinVersion: String = TEST_COMPILER_VERSION.toString()) = incrementalBuild(projectDir) {
         settings(kotlinPlugin, projectName = "ic-test", kotlinVersion = kotlinVersion)
         file("build.gradle.kts", buildScript)
         file(mainSource("Shared"), sharedInterface())
