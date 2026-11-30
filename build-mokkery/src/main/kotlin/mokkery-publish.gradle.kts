@@ -18,21 +18,16 @@ loadLocalProperties()
 
 dokka.dokkaSourceSets.configureEach {
     sourceLink {
-        localDirectory = project.isolated.rootProject.projectDirectory.asFile
+        localDirectory = project.mokkeryRootDir.asFile
         remoteUrl = URI("${GitHttpsUrl}/tree/master")
         remoteLineSuffix ="#L"
     }
 }
 
-publishing.repositories {
-    maven {
-        name = testingRepoName
-        url = project.testingRepoUrl
-    }
-}
-
 mavenPublishing {
-    val isCentralPublishing = gradle.startParameter.taskNames.any { it.contains("MavenCentral") }
+    // An included build (the runtime build) doesn't get the requested task names, so they're taken from the outermost build
+    val requestedTaskNames = generateSequence(gradle) { it.parent }.last().startParameter.taskNames
+    val isCentralPublishing = requestedTaskNames.any { it.contains("CentralBundle", ignoreCase = true) }
     coordinates(project.group.toString(), project.name, project.version.toString())
     // keeps signing, source jar and doc jar configured only for Maven Central
     if (isCentralPublishing) {
@@ -41,7 +36,6 @@ mavenPublishing {
         @Suppress("UnstableApiUsage")
         configureBasedOnAppliedPlugins(sourcesJar = SourcesJar.None(), javadocJar = JavadocJar.None())
     }
-    publishToMavenCentral(automaticRelease = false)
     pom {
         name.set(project.name)
         description.set(MokkeryAttributes.Description)
@@ -69,3 +63,19 @@ mavenPublishing {
         }
     }
 }
+
+// Both builds publish here, and uploadCentralBundle uploads it to Maven Central as one deployment.
+// vanniktech's own upload (publishToMavenCentral) would create a separate deployment for each build.
+publishing.repositories.maven {
+    name = CentralBundleRepository
+    url = uri(centralBundleDir)
+}
+
+// Cleared before publishing, so files of an earlier run, e.g. of a renamed artifact, can't get into the bundle
+val cleanCentralBundle = tasks.register<Delete>("cleanCentralBundle") {
+    delete(centralBundleDir)
+}
+
+tasks.withType<PublishToMavenRepository>()
+    .named { it.endsWith("To${CentralBundleRepository}Repository") }
+    .configureEach { dependsOn(cleanCentralBundle) }

@@ -12,7 +12,7 @@ kotlin {
 dependencies {
     commonMainApi(project(":mokkery-runtime"))
     commonMainApi(libs.kotlinx.coroutines.core)
-    commonMainCompileOnly(libs.kotlin.stdlib)
+    commonMainCompileOnly(kotlin("stdlib"))
     commonTestImplementation(kotlin("test"))
     commonTestImplementation(libs.kotlinx.coroutines.test)
 }

@@ -1,6 +1,5 @@
 package dev.mokkery.gradle
 
-import dev.mokkery.internal.MokkeryConfig
 import org.intellij.lang.annotations.Language
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
@@ -11,22 +10,20 @@ class MokkeryGradlePluginFunctionalTest {
     @field:TempDir
     private lateinit var projectDir: File
 
+    // Runs once for each supported Kotlin version, see `allVersionedFunctionalTests`
     @Test
-    fun `test minimum Kotlin version`() {
-        test(MokkeryConfig.MINIMUM_KOTLIN_VERSION)
+    fun `test-mokkery passes`() {
+        gradleBuild(projectDir) {
+            settings(
+                kotlinPlugin = "multiplatform",
+                projectName = "test-mokkery",
+                extraKotlinPlugins = listOf("org.jetbrains.kotlin.plugin.allopen"),
+            )
+            file("build.gradle.kts", buildScript)
+            copyRecursively(File("../test-mokkery/src"), "src")
+            argument("--parallel")
+        }.build("clean", "kotlinUpgradeYarnLock", "allTests")
     }
-
-    private fun test(kotlinVersion: String) = gradleBuild(projectDir) {
-        settings(
-            kotlinPlugin = "multiplatform",
-            projectName = "test-mokkery",
-            kotlinVersion = kotlinVersion,
-            extraKotlinPlugins = listOf("org.jetbrains.kotlin.plugin.allopen"),
-        )
-        file("build.gradle.kts", buildScript)
-        copyRecursively(File("../test-mokkery/src"), "src")
-        argument("--parallel")
-    }.build("clean", "kotlinUpgradeYarnLock", "allTests")
 }
 
 @Language("kts")
