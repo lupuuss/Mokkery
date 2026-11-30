@@ -40,8 +40,8 @@ tasks.withType<KotlinJsIrLink>().configureEach {
 dependencies {
     kotlinCompilerPluginClasspath(project(":mokkery-plugin"))
     kotlinNativeCompilerPluginClasspath(project(":mokkery-plugin"))
-    commonMainImplementation(project(":mokkery-runtime"))
-    commonMainImplementation(project(":mokkery-coroutines"))
+    commonMainImplementation("dev.mokkery:mokkery-runtime:$version")
+    commonMainImplementation("dev.mokkery:mokkery-coroutines:$version")
     commonTestImplementation(kotlin("test"))
     commonTestImplementation(libs.kotlinx.coroutines.test)
 }

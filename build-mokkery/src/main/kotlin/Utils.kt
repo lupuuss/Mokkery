@@ -1,5 +1,6 @@
 
 import org.gradle.api.Project
+import org.gradle.api.file.Directory
 import org.gradle.kotlin.dsl.extra
 import org.gradle.kotlin.dsl.withType
 import org.jetbrains.kotlin.gradle.dsl.HasConfigurableKotlinCompilerOptions
@@ -9,22 +10,21 @@ import org.jetbrains.kotlin.gradle.plugin.SubpluginOption
 import org.jetbrains.kotlin.gradle.tasks.AbstractKotlinCompile
 import org.jetbrains.kotlin.gradle.tasks.CompilerPluginOptions
 import org.jetbrains.kotlin.gradle.tasks.KotlinNativeCompile
-import java.net.URI
 import java.util.*
 
-const val testingRepoName = "testing"
+@Suppress("UnstableApiUsage")
+val Project.mokkeryRootDir: Directory
+    get() = generateSequence(gradle) { it.parent }.last().rootProject.isolated.projectDirectory
 
-val Project.testingRepoUrl: URI
-    get() = project.isolated
-        .rootProject
-        .projectDirectory
-        .dir("build/testing-repository")
-        .asFile
-        .toURI()
+// The version in the path keeps artifacts of earlier versions out of the bundle
+val Project.centralBundleDir: Directory
+    get() = mokkeryRootDir.dir("build/central-bundle/$version")
+
+const val RuntimeBuildDir = "mokkery-runtime-build"
 
 @Suppress("UnstableApiUsage")
 fun Project.loadLocalProperties() {
-    val secretPropsFile = project.isolated.rootProject.projectDirectory.file("local.properties").asFile
+    val secretPropsFile = mokkeryRootDir.file("local.properties").asFile
     if (secretPropsFile.exists()) {
         secretPropsFile.reader().use {
             Properties().apply {

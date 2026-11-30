@@ -15,19 +15,16 @@ kotlin {
 }
 
 dependencies {
-    api(project(":mokkery-core"))
+    api("dev.mokkery:mokkery-core:$version")
     compileOnly(libs.kotlin.stdlib)
     testImplementation(kotlin("test"))
 }
 
 buildConfig {
-    val pluginProject = project(":mokkery-plugin")
     packageName("dev.mokkery.internal")
     buildConfigField("String", "GROUP", str(project.group))
     buildConfigField("String", "VERSION", str(project.version))
-    buildConfigField("String", "RUNTIME", str("mokkery-runtime"))
     buildConfigField("String", "PLUGIN_ID", str(MokkeryAttributes.PluginId))
-    buildConfigField("String", "PLUGIN_ARTIFACT_ID", str(pluginProject.name))
     buildConfigField("String", "MINIMUM_KOTLIN_VERSION", str(libs.versions.kotlinMininumSupported.get()))
     buildConfigField("String", "COMPILED_KOTLIN_VERSION", str(libs.versions.kotlin.get()))
 }

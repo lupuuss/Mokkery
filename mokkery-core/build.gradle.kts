@@ -12,7 +12,7 @@ kotlin {
 }
 
 dependencies {
-    commonMainCompileOnly(libs.kotlin.stdlib)
-    commonTestImplementation(libs.kotlin.stdlib)
+    commonMainCompileOnly(kotlin("stdlib"))
+    commonTestImplementation(kotlin("stdlib"))
     commonTestImplementation(kotlin("test"))
 }

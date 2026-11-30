@@ -1,6 +1,7 @@
 package dev.mokkery.gradle
 
 import dev.mokkery.internal.MokkeryConfig
+import org.jetbrains.kotlin.compiler.plugin.devkit.test.TEST_COMPILER_VERSION
 import org.gradle.testkit.runner.BuildResult
 import org.gradle.testkit.runner.GradleRunner
 import org.intellij.lang.annotations.Language
@@ -66,7 +67,7 @@ class GradleBuild(private val projectDir: File) {
 fun GradleBuild.settings(
     kotlinPlugin: String,
     projectName: String,
-    kotlinVersion: String = MokkeryConfig.MINIMUM_KOTLIN_VERSION,
+    kotlinVersion: String = TEST_COMPILER_VERSION.toString(),
     extraKotlinPlugins: List<String> = emptyList(),
 ) {
     property("kotlinVersion", kotlinVersion)
@@ -76,6 +77,15 @@ fun GradleBuild.settings(
         "id(\"dev.mokkery\") version mokkeryVersion",
     ) + extraKotlinPlugins.map { "id(\"$it\") version kotlinVersion" }
     file("settings.gradle.kts", settingsScript(plugins, projectName))
+}
+
+// Each build installs its projects into its own repository, see `installForFunctionalTest`
+private val functionalTestRepositories: List<String> =
+    listOfNotNull(System.getProperty("com.autonomousapps.plugin-under-test.repo")) +
+        System.getProperty("com.autonomousapps.plugin-under-test.repos-included").orEmpty().split(",").filter(String::isNotBlank)
+
+private val functionalTestRepositoriesScript = functionalTestRepositories.joinToString("\n") {
+    "maven { url = uri(\"${File(it).toURI()}\") }"
 }
 
 @Language("kts")
@@ -90,10 +100,7 @@ private fun settingsScript(plugins: List<String>, projectName: String) = """
             mavenCentral {
                 content { excludeGroup("dev.mokkery") }
             }
-            maven {
-                name = "testing"
-                url = uri("${BuildConfig.TESTING_REPO_URL}")
-            }
+            $functionalTestRepositoriesScript
         }
     }
 
@@ -102,10 +109,7 @@ private fun settingsScript(plugins: List<String>, projectName: String) = """
             mavenCentral {
                 content { excludeGroup("dev.mokkery") }
             }
-            maven {
-                name = "testing"
-                url = uri("${BuildConfig.TESTING_REPO_URL}")
-            }
+            $functionalTestRepositoriesScript
         }
     }
 

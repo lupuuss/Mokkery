@@ -14,5 +14,13 @@ jobs:
         uses: actions/checkout@v4
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v3
-      - name: Gradle build
-        run: ./gradlew publishAllPublicationsToMavenCentralRepository
+      - name: Build the Maven Central bundle
+        run: ./gradlew centralBundle --no-daemon --stacktrace
+      - name: Upload the bundle to Maven Central
+        run: |
+          version=$(grep '^version=' gradle.properties | cut -d= -f2)
+          token=$(printf '%s:%s' "$ORG_GRADLE_PROJECT_mavenCentralUsername" "$ORG_GRADLE_PROJECT_mavenCentralPassword" | base64 | tr -d '\n')
+          curl --fail-with-body \
+            -H "Authorization: Bearer $token" \
+            -F "bundle=@build/central-bundle-$version.zip" \
+            "https://central.sonatype.com/api/v1/publisher/upload?name=dev.mokkery-$version&publishingType=USER_MANAGED"

@@ -1,32 +1,41 @@
 plugins {
-    kotlin("kapt")
-    id("mokkery-jvm")
+    kotlin("multiplatform")
+    id("mokkery-base")
+    id("org.jetbrains.kotlin.compiler.plugin.devkit.compiler-plugin")
     id("mokkery-publish")
 }
 
-kotlin.sourceSets.all {
-    languageSettings.apply {
-        optIn("org.jetbrains.kotlin.compiler.plugin.ExperimentalCompilerApi")
-        optIn("org.jetbrains.kotlin.ir.symbols.UnsafeDuringIrConstructionAPI")
-        optIn("dev.mokkery.annotations.InternalMokkeryApi")
+pluginDevKit {
+    componentRegistrar = "dev.mokkery.plugin.MokkeryCompilerPluginRegistrar"
+    commandLineProcessor = "dev.mokkery.plugin.MokkeryCommandLineProcessor"
+    companionLibrary("mokkery-runtime")
+    versionHierarchy {
+        splitDev(2, 5)
+        splitDev(2, 4, 20)
     }
 }
 
-val embedded = configurations.register("embedded") { isTransitive = false }
+// The compiler that the tests run on calls JetBrains' fork of kotlinx-coroutines but the test classpath gets the regular artifact.
+// Without the swap, FIR analysis in about half of the tests fails with NoClassDefFoundError.
+configurations
+    .matching { it.name.endsWith("TestRuntimeClasspath") }
+    .configureEach {
+        resolutionStrategy.dependencySubstitution {
+            substitute(module("org.jetbrains.kotlinx:kotlinx-coroutines-core-jvm"))
+                .using(module(libs.intellij.kotlinx.coroutines.core.jvm.get().toString()))
+        }
+    }
 
-configurations.compileOnly { extendsFrom(embedded.get()) }
-
-dependencies {
-    kapt(libs.google.autoservice)
-    compileOnly(libs.google.autoservice.annotations)
-    compileOnly(libs.kotlin.compiler)
-    compileOnly(libs.kotlin.stdlib)
-    embedded(project(":mokkery-core"))
-    embedded(project(":mokkery-core-tooling"))
-    embedded(project(":mokkery-core-plugin"))
-}
-
-tasks.jar {
-    from(embedded.get().map(::zipTree))
-    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+kotlin {
+    sourceSets
+        .matching { !it.name.contains("EntryPoint", ignoreCase = true) }
+        .all { languageSettings.optIn("dev.mokkery.annotations.InternalMokkeryApi") }
+    sourceSets.commonMain {
+        kotlin.srcDir("src/main/kotlin")
+        dependencies {
+            implementation("dev.mokkery:mokkery-core:$version")
+            implementation(project(":mokkery-core-tooling"))
+            implementation(project(":mokkery-core-plugin"))
+        }
+    }
 }

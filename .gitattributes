@@ -1,3 +1,2 @@
 website/** linguist-vendored
-test-mokkery-compiler/**/*.java linguist-generated=true
-test-mokkery-compiler/**/*.fir.diag.txt linguist-generated=true
+mokkery-plugin/src/commonTest/data/**/*.fir.diag.txt linguist-generated=true
