@@ -1,6 +1,6 @@
 [versions]
-kotlinMininumSupported = "2.5.0-RC2"
-kotlin = "2.5.0-RC2"
+kotlinMininumSupported = "2.5.0"
+kotlin = "2.5.0"
 kotlinx-coroutines = "1.10.2"
 intellij-kotlinx-coroutines = "1.10.2-intellij-1"
 buildconfig = "6.1.2"
