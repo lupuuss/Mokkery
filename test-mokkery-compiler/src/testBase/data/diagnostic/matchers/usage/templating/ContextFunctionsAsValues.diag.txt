@@ -1,0 +1,27 @@
+/ContextFunctionsAsValues.kt:55:22: error: Accessing members of matchers is illegal.
+
+/ContextFunctionsAsValues.kt:56:22: error: Accessing members of matchers is illegal.
+
+/ContextFunctionsAsValues.kt:57:26: error: Accessing members of matchers is illegal.
+
+/ContextFunctionsAsValues.kt:58:22: error: Accessing members of matchers is illegal.
+
+/ContextFunctionsAsValues.kt:59:25: error: Accessing members of matchers is illegal.
+
+/ContextFunctionsAsValues.kt:61:15: error: Matcher cannot be used as a when subject.
+
+/ContextFunctionsAsValues.kt:65:22: error: Accessing members of matchers is illegal.
+
+/ContextFunctionsAsValues.kt:66:22: error: Accessing members of matchers is illegal.
+
+/ContextFunctionsAsValues.kt:67:22: error: Accessing members of matchers is illegal.
+
+/ContextFunctionsAsValues.kt:68:23: error: Accessing members of matchers is illegal.
+
+/ContextFunctionsAsValues.kt:69:22: error: Accessing members of matchers is illegal.
+
+/ContextFunctionsAsValues.kt:70:13: error: Operators cannot be used with matchers, but '?.' operator is used.
+
+/ContextFunctionsAsValues.kt:71:23: error: Operators cannot be used with matchers, but '?.' operator is used.
+
+/ContextFunctionsAsValues.kt:72:35: error: Accessing members of matchers is illegal.

@@ -2,6 +2,8 @@
 
 import org.jetbrains.kotlin.gradle.ExperimentalKotlinGradlePluginApi
 import org.jetbrains.kotlin.gradle.ExperimentalWasmDsl
+import org.jetbrains.kotlin.gradle.targets.wasm.wasmtime.WasmtimeEnvSpec
+import org.jetbrains.kotlin.gradle.targets.wasm.wasmtime.WasmtimePlugin
 
 
 plugins {
@@ -27,32 +29,27 @@ kotlin {
         browser()
         nodejs()
     }
-    @OptIn(ExperimentalWasmDsl::class)
     wasmJs {
         browser()
         nodejs()
     }
     @OptIn(ExperimentalWasmDsl::class)
-    wasmWasi() {
-        nodejs()
+    wasmWasi {
+        wasmtime()
     }
 
     iosX64()
     iosArm64()
     iosSimulatorArm64()
 
-    tvosX64()
     tvosArm64()
     tvosSimulatorArm64()
 
-    watchosX64()
-    watchosArm32()
     watchosArm64()
     watchosSimulatorArm64()
     watchosDeviceArm64()
 
     macosArm64()
-    macosX64()
 
     mingwX64()
 
@@ -68,4 +65,9 @@ kotlin {
     compilerOptions {
         freeCompilerArgs.add("-Xexpect-actual-classes")
     }
+}
+
+@OptIn(ExperimentalWasmDsl::class)
+plugins.withType<WasmtimePlugin> {
+    the<WasmtimeEnvSpec>().version.set("50.0.1")
 }

@@ -1,0 +1,11 @@
+/MatcherScopeMustNotBeNullable.kt:(52,72): error: MokkeryMatcherScope must not be nullable.
+
+/MatcherScopeMustNotBeNullable.kt:(124,151): error: MokkeryMatcherScope must not be nullable.
+
+/MatcherScopeMustNotBeNullable.kt:(171,198): error: MokkeryMatcherScope must not be nullable.
+
+/MatcherScopeMustNotBeNullable.kt:(236,256): error: MokkeryMatcherScope must not be nullable.
+
+/MatcherScopeMustNotBeNullable.kt:(317,344): error: MokkeryMatcherScope must not be nullable.
+
+/MatcherScopeMustNotBeNullable.kt:(436,467): error: MokkeryMatcherScope must not be nullable.

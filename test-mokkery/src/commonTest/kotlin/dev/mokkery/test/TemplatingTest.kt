@@ -3,17 +3,24 @@ package dev.mokkery.test
 import dev.mokkery.MokkeryRuntimeException
 import dev.mokkery.MokkeryScope
 import dev.mokkery.annotations.InternalMokkeryApi
+import dev.mokkery.answering.calls
 import dev.mokkery.answering.returns
 import dev.mokkery.answering.returnsArgAt
 import dev.mokkery.every
 import dev.mokkery.everySuspend
 import dev.mokkery.internal.mokkeryInternals
 import dev.mokkery.internal.resetMocksCounter
+import dev.mokkery.matcher.ArgMatcher
 import dev.mokkery.matcher.any
+import dev.mokkery.matcher.logical.not
 import dev.mokkery.matcher.logical.or
+import dev.mokkery.matcher.matches
 import dev.mokkery.mock
+import dev.mokkery.templating.ctx
+import dev.mokkery.templating.ext
 import dev.mokkery.verify
 import dev.mokkery.verify.VerifyMode.Companion.not
+import dev.mokkery.verifyNoMoreCalls
 import dev.mokkery.verifySuspend
 import kotlinx.coroutines.test.runTest
 import kotlin.test.BeforeTest
@@ -100,6 +107,24 @@ class TemplatingTest {
     }
 
     @Test
+    fun testFailsWithResultAccessErrorWhenMockCallIsPassedToFinalMemberCall() {
+        val mock = mock<RegularMethodsInterface>()
+        val holder = FinalMemberHolder()
+        assertFailsWithResultAccessError("RegularMethodsInterface(1)", "callPrimitive") {
+            verify { holder.finalCall(mock.callPrimitive(1)) }
+        }
+    }
+
+    @Test
+    fun testFailsWithFinalCallErrorWhenFinalMockCallIsPassedToMockCall() {
+        val final = mock<AbstractClassLevel1>()
+        val mock = mock<RegularMethodsInterface>()
+        assertFailsWithMockFinalCall("AbstractClassLevel1(1)", "finalMethod") {
+            verify { mock.callPrimitive(final.finalMethod().length) }
+        }
+    }
+
+    @Test
     fun testFinalMockCallInEveryWithFunctionReference() {
         val mock = mock<AbstractClassLevel1>()
         assertFailsWithMockFinalCall("AbstractClassLevel1(1)", "finalMethod") {
@@ -135,7 +160,7 @@ class TemplatingTest {
     fun testInlinePropertyMockCallInVerifyBlock() {
         val mock = mock<AbstractClassLevel1>()
         assertFailsWithMockFinalCall("AbstractClassLevel1(1)", "set inlineProperty") {
-            verify { mock.inlineProperty = any() }
+            verify { mock.inlineProperty = "" }
         }
     }
 
@@ -198,11 +223,19 @@ class TemplatingTest {
     }
 
     @Test
+    fun testFailsAccessingMockCallResultReturnedFromExt() {
+        val mock = mock<RegularMethodsInterface>()
+        assertFailsWithMockCallInReceiver("RegularMethodsInterface(1)", "callPrimitiveExtension") {
+            verify { mock.ext { 1.callPrimitiveExtension() }.toString() }
+        }
+    }
+
+    @Test
     fun testFailsWhenAccessingMockCallResultInWhen() {
         val mock = mock<RegularMethodsInterface>()
         assertFailsWithResultAccessError("RegularMethodsInterface(1)", "callPrimitive") {
             verify {
-                when (true) {
+                val variable = when (true) {
                     true -> mock.callPrimitive(1)
                     else -> Unit
                 }
@@ -256,6 +289,147 @@ class TemplatingTest {
             }
         }
     }
+
+    @Test
+    fun testFailsWhenAccessingMockCallResultInMatcherBuilderArgument() {
+        val mock = mock<RegularMethodsInterface>()
+        assertFailsWithResultAccessError("RegularMethodsInterface(1)", "callPrimitive") {
+            verify {
+                val matcher = not(mock.callPrimitive(1))
+                mock.callPrimitive(matcher)
+            }
+        }
+    }
+
+    @Test
+    fun testFailsWhenAccessingMockCallResultInScopeFunctionInMatcherBuilderArgument() {
+        val mock = mock<RegularMethodsInterface>()
+        assertFailsWithResultAccessError("RegularMethodsInterface(1)", "callPrimitive") {
+            verify {
+                val matcher = not(mock.let { it.callPrimitive(1) })
+                mock.callPrimitive(matcher)
+            }
+        }
+    }
+
+    @Test
+    fun testAllowsMockCallsInMatcherLambdas() {
+        val other = mock<RegularMethodsInterface> { every { callPrimitive(any()) } returnsArgAt 0 }
+        val mock = mock<RegularMethodsInterface>()
+        every {
+            mock.callPrimitive(matches(toString = { "${other.callPrimitive(2)}" }) { other.callPrimitive(it) == 2 })
+        } returns 1
+        assertEquals(1, mock.callPrimitive(2))
+        verify { mock.callPrimitive(matches(toString = { "${other.callPrimitive(2)}" }) { other.callPrimitive(it) == 2 }) }
+    }
+
+    @Test
+    fun testAllowsMockCallsInMatcherObjects() {
+        val other = mock<RegularMethodsInterface> { every { callPrimitive(any()) } returnsArgAt 0 }
+        val mock = mock<RegularMethodsInterface>()
+        every {
+            mock.callPrimitive(matches(ArgMatcher<Int> { arg -> other.callPrimitive(arg) == 2 }))
+        } returns 1
+        assertEquals(1, mock.callPrimitive(2))
+        verify {
+            val matcher = matches(object : ArgMatcher<Int> {
+                override fun matches(arg: Int) = other.callPrimitive(arg) == 2
+            })
+            mock.callPrimitive(matcher)
+        }
+    }
+
+    @Test
+    fun testAllowsMockCallsInMatcherLambdasOfMatcherVariable() {
+        val other = mock<RegularMethodsInterface> { every { callPrimitive(any()) } returnsArgAt 0 }
+        val mock = mock<RegularMethodsInterface>()
+        every {
+            val matcher = matches<Int>(toString = { "${other.callPrimitive(2)}" }) { other.callPrimitive(it) == 2 }
+            mock.callPrimitive(matcher)
+        } returns 1
+        assertEquals(1, mock.callPrimitive(2))
+        verify {
+            val matcher = not(matches<Int>(toString = { "${other.callPrimitive(2)}" }) { other.callPrimitive(it) == 3 })
+            mock.callPrimitive(matcher)
+        }
+    }
+
+    @Test
+    fun testAllowsMockCallsInMatcherLambdasAndObjectsDeclaredInBlock() {
+        val item = mock<ComplexType> { every { id } returns "1" }
+        val mock = mock<RegularMethodsInterface>()
+        every {
+            val predicate: (ComplexType) -> Boolean = { it.id == "1" }
+            mock.callComplex(matches(toString = { "id 1" }, predicate = predicate))
+        } returns item
+        assertEquals(item, mock.callComplex(item))
+        verify {
+            val matcher = object : ArgMatcher<ComplexType> {
+                override fun matches(arg: ComplexType) = arg.id == "1"
+            }
+            mock.callComplex(matches(matcher))
+        }
+    }
+
+    @Test
+    fun testTemplatesMockCallsInNonInlineLambdasCalledInBlock() {
+        val mock = mock<RegularMethodsInterface> { every { callPrimitive(any()) } returns 1 }
+        mock.callPrimitive(1)
+        verify { eager { mock.callPrimitive(1) } }
+        assertFailsWith<AssertionError> { verify { eager { mock.callPrimitive(2) } } }
+    }
+
+    @Test
+    fun testFailsWhenMockIsCalledInNonInlineLambdaCalledInArgument() {
+        val other = mock<RegularMethodsInterface>()
+        val mock = mock<RegularMethodsInterface>()
+        assertFailsWithResultAccessError("RegularMethodsInterface(1)", "callPrimitive") {
+            every { mock.callPrimitive(eager { other.callPrimitive(1) }) }
+        }
+        assertFailsWithResultAccessError("RegularMethodsInterface(1)", "callPrimitive") {
+            verify { mock.callPrimitive(not(eagerInline { other.callPrimitive(1) })) }
+        }
+    }
+
+    @Test
+    fun testTemplatesMockCallsInLambdasPassedToOpenMembers() {
+        val mock = mock<RegularMethodsInterface> { every { callPrimitive(any()) } returns 1 }
+        mock.callPrimitive(1)
+        verify { Runner().openRun { mock.callPrimitive(1) } }
+        assertFailsWith<AssertionError> { verify { Runner().openRun { mock.callPrimitive(2) } } }
+    }
+
+    @Test
+    fun testTemplatesMockCallsInLambdasPassedToFinalMembersOfOpenClasses() {
+        val mock = mock<RegularMethodsInterface> { every { callPrimitive(any()) } returns 1 }
+        mock.callPrimitive(1)
+        verify { Runner().finalRun { mock.callPrimitive(1) } }
+        assertFailsWith<AssertionError> { verify { Runner().finalRun { mock.callPrimitive(2) } } }
+    }
+
+    @Test
+    fun testFinalMemberCallOnResultOfOpenMemberCall() {
+        val mock = mock<RegularMethodsInterface> { every { callPrimitive(any()) } returns 1 }
+        mock.callPrimitive(1)
+        verify {
+            RunnerProvider().runner().finalRun { 1 }
+            mock.callPrimitive(1)
+        }
+    }
+
+    private open class Runner {
+        open fun <T> openRun(block: () -> T): T = block()
+        fun <T> finalRun(block: () -> T): T = block()
+    }
+
+    private open class RunnerProvider {
+        open fun runner(): Runner = Runner()
+    }
+
+    private fun <T> eager(block: () -> T): T = block()
+
+    @Suppress("NOTHING_TO_INLINE")
+    private inline fun <T> eagerInline(noinline block: () -> T): T = block()
 
     @Test
     fun testFailsWhenAccessingMockCallResultOfWhenWithAllBranchesReturningIt() {
@@ -542,6 +716,20 @@ class TemplatingTest {
     }
 
     @Test
+    fun testFailsWhenContextOfMatcherUsedWithNonMockOverridableType() {
+        assertMokkeryError(
+            """
+                Call to `get` was expected to be performed on a mock of List type, but the receiver was not a mock - it was an instance of EmptyList type => []
+            """.trimIndent()
+        ) {
+            val list = listOf<Int>()
+            verify {
+                ctx(any<Int>()) { list[contextOf<Int>()] }
+            }
+        }
+    }
+
+    @Test
     fun testFailsWhenMatcherUsedWithNonMockOverridableAnonymousType() {
         assertMokkeryError(
             """
@@ -569,6 +757,17 @@ class TemplatingTest {
     }
 
     @Test
+    fun testStarProjectedMockWithVarargAndOmittedDefault() {
+        val typed = mock<GenericFunctionsInterface<String>>()
+        val mock: GenericFunctionsInterface<*> = typed
+        every { mock.callVararg(any(), any()) } returns 1
+        every { mock.callWithDefault(any()) } returns 2
+        assertEquals(1, typed.callVararg("a", "b"))
+        assertEquals(2, typed.callWithDefault(0))
+        assertFailsWith<MokkeryRuntimeException> { typed.callWithDefault(0, listOf("a")) }
+    }
+
+    @Test
     fun testArgMatchersScopeAccess() {
         val mock = mock<RegularMethodsInterface>()
         verify(not) {
@@ -587,6 +786,51 @@ class TemplatingTest {
     // mocks kept as nullable properties, so that safe calls are not optimized out by the compiler
     private var nullableMock: RegularMethodsInterface? = null
     private var nullableSuspendMock: SuspendMethodsInterface? = null
+
+    private interface LambdaTaker {
+        fun call(block: () -> Int): Int
+    }
+
+    @Test
+    fun testLambdaCreatedInBlockCallsMockForRealAfterBlockReturned() {
+        val anchor = mock<RegularMethodsInterface>()
+        val target = mock<RegularMethodsInterface> { every { callPrimitive(any()) } returns 5 }
+        var stored: (() -> Int)? = null
+        every {
+            stored = { target.callPrimitive(1) }
+            anchor.callPrimitive(0)
+        } returns 1
+        assertEquals(5, stored!!())
+        verify { target.callPrimitive(1) }
+    }
+
+    @Test
+    fun testLambdaCreatedInBlockCanBeInvokedByAnswer() {
+        val taker = mock<LambdaTaker> { every { call(any()) } calls { (block: () -> Int) -> block() } }
+        val anchor = mock<RegularMethodsInterface>()
+        val target = mock<RegularMethodsInterface> { every { callPrimitive(any()) } returns 5 }
+        var stored: (() -> Int)? = null
+        every {
+            stored = { target.callPrimitive(1) + 1 }
+            anchor.callPrimitive(0)
+        } returns 1
+        assertEquals(6, taker.call(stored!!))
+        verify { target.callPrimitive(1) }
+    }
+
+    @Test
+    fun testTemplatingScopeIsClosedWhenBlockThrows() {
+        val target = mock<RegularMethodsInterface> { every { callPrimitive(any()) } returns 5 }
+        var stored: (() -> Int)? = null
+        assertFailsWith<IllegalStateException> {
+            every {
+                stored = { target.callPrimitive(1) }
+                error("block failed")
+            }
+        }
+        assertEquals(5, stored!!())
+        verify { target.callPrimitive(1) }
+    }
 
     private fun assertFailsWithResultAccessError(receiver: String, functionName: String, block: () -> Unit) {
         assertMokkeryError(
@@ -644,4 +888,166 @@ class TemplatingTest {
         fun callWithListSelf(self: List<SelfType>): List<SelfType>
     }
 
+    open class FinalMemberHolder {
+        fun finalCall(value: Int) = value
+    }
+
+    private interface ChainTarget {
+        fun call(value: Int): Int
+    }
+
+    private interface ChainProvider {
+        fun next(): ChainProvider
+        fun target(id: Int): ChainTarget
+        val targetProperty: ChainTarget
+        fun nullableTarget(id: Int): ChainTarget?
+        fun anyTarget(id: Int): Any
+        fun runner(): Runner
+        val name: String
+    }
+
+    private interface IdProvider {
+        fun id(): Int
+    }
+
+    private open class TargetHolder(private val target: ChainTarget) {
+        open fun targetById(id: Int): ChainTarget = target
+    }
+
+    @Test
+    fun testFailsWhenMockIsCalledInReceiverOfMockCall() {
+        val provider = mock<ChainProvider>()
+        val target = mock<ChainTarget>()
+        every { provider.next() } returns provider
+        every { provider.target(7) } returns target
+        every { provider.targetProperty } returns target
+        every { provider.nullableTarget(7) } returns target
+        every { provider.anyTarget(7) } returns target
+        assertFailsWithMockCallInReceiver("ChainProvider(1)", "target") {
+            every { provider.target(7).call(any()) } returns 1
+        }
+        assertFailsWithMockCallInReceiver("ChainProvider(1)", "next") {
+            every { provider.next().next().target(7).call(any()) } returns 1
+        }
+        assertFailsWithMockCallInReceiver("ChainProvider(1)", "get targetProperty") {
+            verify { provider.targetProperty.call(1) }
+        }
+        assertFailsWithMockCallInReceiver("ChainProvider(1)", "nullableTarget") {
+            every { provider.nullableTarget(7)!!.call(2) } returns 2
+        }
+        assertFailsWithMockCallInReceiver("ChainProvider(1)", "anyTarget") {
+            every { (provider.anyTarget(7) as ChainTarget).call(3) } returns 3
+        }
+        assertFailsWithResultAccessError("ChainProvider(1)", "target") {
+            every { provider.let { it.target(7) }.call(4) } returns 4
+        }
+        assertFailsWithMockCallInReceiver("ChainProvider(1)", "nullableTarget") {
+            every { provider.nullableTarget(7)?.call(5) } returns 5
+        }
+        assertFailsWithMockCallInReceiver("ChainProvider(1)", "nullableTarget") {
+            every { (provider.nullableTarget(7) ?: target).call(7) } returns 7
+        }
+    }
+
+    @Test
+    fun testTemplatesMockCallsInStatementsOfLambdasInReceivers() {
+        val target = mock<ChainTarget> { every { call(any()) } returns 1 }
+        target.call(1)
+        verify { Runner().openRun { target.call(1); Runner() }.finalRun { } }
+        assertFailsWith<AssertionError> {
+            verify { Runner().openRun { target.call(2); Runner() }.finalRun { } }
+        }
+    }
+
+    @Test
+    fun testFailsWhenMockCallResultIsReturnedFromLambdaOrLocalClassIntoReceiver() {
+        val provider = mock<ChainProvider>()
+        val target = mock<ChainTarget>()
+        every { provider.target(7) } returns target
+        assertFailsWithResultAccessError("ChainProvider(1)", "target") {
+            every { Runner().openRun { provider.target(7) }.call(1) } returns 1
+        }
+        assertFailsWithResultAccessError("ChainProvider(1)", "target") {
+            every { (object { fun get() = provider.target(7) }).get().call(1) } returns 1
+        }
+        verifyNoMoreCalls(provider)
+    }
+
+    @Test
+    fun testAcceptsSafeCallsOnNonMockReceivers() {
+        val target = mock<ChainTarget>()
+        val holder: TargetHolder? = TargetHolder(target)
+        every { holder?.targetById(7)?.call(any()) } returns 1
+        assertEquals(1, target.call(2))
+    }
+
+    private interface SuspendChainProvider {
+        suspend fun target(id: Int): ChainTarget
+    }
+
+    @Test
+    fun testFailsWhenMockIsCalledInReceiverOfSuspendMockCall() = runTest {
+        val provider = mock<SuspendChainProvider>()
+        val target = mock<ChainTarget>()
+        everySuspend { provider.target(7) } returns target
+        val error = assertFailsWith<MokkeryRuntimeException> { verifySuspend { provider.target(7).call(1) } }
+        assertEquals(
+            "Mock calls are not allowed in receivers inside `every` or `verify`, but `target` is called on SuspendChainProvider(1).",
+            error.message
+        )
+        verifyNoMoreCalls(provider)
+    }
+
+    @Test
+    fun testFailsWhenMockIsCalledInArgumentsOfReceiver() {
+        val ids = mock<IdProvider>()
+        val target = mock<ChainTarget>()
+        every { ids.id() } returns 7
+        assertFailsWithMockCallInReceiver("IdProvider(1)", "id") {
+            every { TargetHolder(target).targetById(ids.id()).call(1) } returns 1
+        }
+    }
+
+    @Test
+    fun testFailsWhenMockIsCalledInReceiverOfMembersOfNonMocks() {
+        val provider = mock<ChainProvider>()
+        val target = mock<ChainTarget> { every { call(any()) } returns 1 }
+        every { provider.runner() } returns Runner()
+        every { provider.name } returns "name"
+        target.call(1)
+        assertFailsWithMockCallInReceiver("ChainProvider(1)", "runner") {
+            verify { provider.runner().openRun { target.call(1) } }
+        }
+        assertFailsWithMockCallInReceiver("ChainProvider(1)", "runner") {
+            verify { provider.runner().finalRun { target.call(1) } }
+        }
+        assertFailsWithMockCallInReceiver("ChainProvider(1)", "get name") {
+            verify { provider.name.length }
+        }
+    }
+
+    @Test
+    fun testDoesNotRecordRejectedMockCallsInReceivers() {
+        val provider = mock<ChainProvider>()
+        val target = mock<ChainTarget>()
+        every { provider.target(7) } returns target
+        assertFailsWithMockCallInReceiver("ChainProvider(1)", "target") {
+            every { provider.target(7).call(any()) } returns 1
+        }
+        verifyNoMoreCalls(provider)
+    }
+
+    @Test
+    fun testAcceptsMocksReturnedByNonMocksInReceivers() {
+        val target = mock<ChainTarget>()
+        every { TargetHolder(target).targetById(7).call(any()) } returns 1
+        assertEquals(1, target.call(2))
+    }
+
+    private fun assertFailsWithMockCallInReceiver(receiver: String, functionName: String, block: () -> Unit) {
+        assertMokkeryError(
+            "Mock calls are not allowed in receivers inside `every` or `verify`, but `$functionName` is called on $receiver.",
+            block = block
+        )
+    }
 }

@@ -6,35 +6,43 @@ import org.jetbrains.kotlin.fir.declarations.getAnnotationByClassId
 import org.jetbrains.kotlin.fir.declarations.hasAnnotation
 import org.jetbrains.kotlin.fir.expressions.FirAnnotation
 import org.jetbrains.kotlin.fir.symbols.FirBasedSymbol
+import org.jetbrains.kotlin.fir.symbols.impl.FirCallableSymbol
 import org.jetbrains.kotlin.fir.symbols.impl.FirFunctionSymbol
+import org.jetbrains.kotlin.fir.symbols.impl.FirPropertyAccessorSymbol
 import org.jetbrains.kotlin.fir.types.ConeKotlinType
 import org.jetbrains.kotlin.fir.types.classId
+import org.jetbrains.kotlin.fir.types.isMarkedNullable
 
-fun FirFunctionSymbol<*>.isMatcher(): Boolean {
-    return receiverParameterSymbol?.resolvedType.isMokkeryMatcherScope()
-            || dispatchReceiverType.isMokkeryMatcherScope()
-            || valueParameterSymbols.any { it.resolvedReturnType.isMokkeryMatcherScope() }
-            || contextParameterSymbols.any { it.resolvedReturnType.isMokkeryMatcherScope() }
+val contextFunctionIds = setOf(Mokkery.Callable.ctx, Mokkery.Callable.ext)
+
+val FirFunctionSymbol<*>.signatureOwner: FirCallableSymbol<*>
+    get() = (this as? FirPropertyAccessorSymbol)?.propertySymbol ?: this
+
+fun FirFunctionSymbol<*>.signatureParameters(): List<Pair<FirBasedSymbol<*>, ConeKotlinType>> = buildList {
+    val owner = signatureOwner
+    owner.receiverParameterSymbol?.let { add(it to it.resolvedType) }
+    owner.contextParameterSymbols.forEach { add(it to it.resolvedReturnType) }
+    valueParameterSymbols.forEach { add(it to it.resolvedReturnType) }
 }
 
-fun FirFunctionSymbol<*>.isTemplatingFunction(): Boolean {
-    return receiverParameterSymbol?.resolvedType.isMokkeryTemplatingScope()
-            || dispatchReceiverType.isMokkeryTemplatingScope()
-            || valueParameterSymbols.any { it.resolvedReturnType.isMokkeryTemplatingScope() }
-            || contextParameterSymbols.any { it.resolvedReturnType.isMokkeryTemplatingScope() }
+fun FirFunctionSymbol<*>.hasMatcherScope(): Boolean = hasScope { it.isMokkeryMatcherScope() && !it.isMarkedNullable }
+
+fun FirFunctionSymbol<*>.hasTemplatingScope(): Boolean = hasScope { it.isMokkeryTemplatingScope() }
+
+private inline fun FirFunctionSymbol<*>.hasScope(isScope: (ConeKotlinType) -> Boolean): Boolean {
+    return signatureOwner.dispatchReceiverType?.let(isScope) == true || scopeParameters().any { isScope(it.second) }
 }
 
-fun FirFunctionSymbol<*>.isCompositeMatcher(session: FirSession): Boolean {
-    return isMatcher() && contextParameterSymbols
-        .plus(valueParameterSymbols)
-        .any { it.hasAnnotation(matcherAnnotation, session) }
+// a setter's value parameter carries the value of the property, so it is never a scope
+private fun FirFunctionSymbol<*>.scopeParameters(): List<Pair<FirBasedSymbol<*>, ConeKotlinType>> = when {
+    this is FirPropertyAccessorSymbol && isSetter -> signatureParameters().filter { it.first !in valueParameterSymbols }
+    else -> signatureParameters()
 }
 
 fun FirBasedSymbol<*>.acceptsMatcher(session: FirSession): Boolean = hasAnnotation(matcherAnnotation, session)
 
 fun FirBasedSymbol<*>.getMatcherAnnotation(session: FirSession): FirAnnotation? = getAnnotationByClassId(matcherAnnotation, session)
 
-@Suppress("NOTHING_TO_INLINE")
 fun ConeKotlinType?.isMokkeryMatcherScope(): Boolean = this?.classId == mokkeryMatcherScopeClassId
 
 fun ConeKotlinType?.isMokkeryTemplatingScope(): Boolean = this?.classId == mokkeryTemplatingScopeClassId

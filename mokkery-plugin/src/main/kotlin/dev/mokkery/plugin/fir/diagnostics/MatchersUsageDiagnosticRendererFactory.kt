@@ -17,13 +17,23 @@ class MatchersUsageDiagnosticRendererFactory : BaseDiagnosticRendererFactory() {
             rendererA = FirDiagnosticRenderers.SYMBOL
         )
         it.put(
-            factory = Diagnostics.ILLEGAL_MATCHER_IN_NON_MEMBER_FUNCTION,
-            message = "Matchers can only be passed to member functions, but were passed to ''{0}''. $scopeFunctionsHint",
+            factory = Diagnostics.MATCHER_PASSED_TO_NON_MATCHER_RECEIVER,
+            message = "The receiver of ''{0}'' does not accept matchers, but matcher argument is given. Mark receiver with @receiver:Matcher annotation, or use regular values.",
             rendererA = FirDiagnosticRenderers.SYMBOL
         )
         it.put(
-            factory = Diagnostics.ILLEGAL_METHOD_INVOCATION_ON_MATCHER,
-            message = "Invoking methods on matchers is illegal."
+            factory = Diagnostics.ILLEGAL_MATCHER_IN_NON_MEMBER,
+            message = "Matchers can only be passed to members, but were passed to ''{0}''. $scopeFunctionsHint",
+            rendererA = FirDiagnosticRenderers.SYMBOL
+        )
+        it.put(
+            factory = Diagnostics.MATCHER_PASSED_TO_NON_MATCHER_IN_MATCHER_BUILDER,
+            message = "Matchers can only be passed to @Matcher parameters inside matcher builders, but were passed to ''{0}''.",
+            rendererA = FirDiagnosticRenderers.SYMBOL
+        )
+        it.put(
+            factory = Diagnostics.ILLEGAL_MEMBER_ACCESS_ON_MATCHER,
+            message = "Accessing members of matchers is illegal."
         )
         it.put(
             factory = Diagnostics.ILLEGAL_OPERATOR_USAGE,
@@ -31,8 +41,8 @@ class MatchersUsageDiagnosticRendererFactory : BaseDiagnosticRendererFactory() {
             rendererA = CommonRenderers.STRING
         )
         it.put(
-            factory = Diagnostics.ILLEGAL_TRY_CATCH,
-            message = "Returning matchers from try/catch is not supported."
+            factory = Diagnostics.ILLEGAL_MATCHER_REFERENCE,
+            message = "Matchers cannot be used as function references."
         )
         it.put(
             factory = Diagnostics.ILLEGAL_NESTED_TEMPLATING,
@@ -40,8 +50,18 @@ class MatchersUsageDiagnosticRendererFactory : BaseDiagnosticRendererFactory() {
             rendererA = CommonRenderers.NAME
         )
         it.put(
+            factory = Diagnostics.ILLEGAL_CONTEXT_FUNCTION_IN_MATCHER_BUILDER,
+            message = "''{0}'' cannot be used in matcher builders.",
+            rendererA = CommonRenderers.NAME
+        )
+        it.put(
             factory = Diagnostics.ILLEGAL_NESTED_FUNCTIONS_MATCHERS,
-            message = "Matchers cannot be used in functions declared inside templating functions or matcher declarations, but used in ''{0}''. $scopeFunctionsHint",
+            message = "Matchers cannot be used in functions declared inside templating functions, but used in ''{0}''. $scopeFunctionsHint",
+            rendererA = FirDiagnosticRenderers.SYMBOL
+        )
+        it.put(
+            factory = Diagnostics.ILLEGAL_NESTED_FUNCTIONS_MATCHERS_IN_MATCHER_BUILDER,
+            message = "Matchers cannot be used in functions declared inside matcher builders, but used in ''{0}''.",
             rendererA = FirDiagnosticRenderers.SYMBOL
         )
         it.put(
@@ -63,31 +83,40 @@ class MatchersUsageDiagnosticRendererFactory : BaseDiagnosticRendererFactory() {
             rendererA = FirDiagnosticRenderers.SYMBOL
         )
         it.put(
+            factory = Diagnostics.VARIABLE_OUT_OF_SCOPE_IN_MATCHER_BUILDER,
+            message = "''{0}'' is defined outside the matcher builder and cannot be assigned using matchers.",
+            rendererA = FirDiagnosticRenderers.SYMBOL
+        )
+        it.put(
             factory = Diagnostics.VARIABLE_NOT_A_MATCHER,
             message = "''{0}'' is not initialized with a matcher and therefore cannot be reassigned using one.",
             rendererA = FirDiagnosticRenderers.SYMBOL
         )
         it.put(
-            factory = Diagnostics.MATCHER_PASSED_TO_METHOD_IN_MATCHER_BUILDER,
-            message = "Passing matchers to methods is not legal inside matcher builders."
+            factory = Diagnostics.MATCHER_PASSED_TO_MEMBER_IN_MATCHER_BUILDER,
+            message = "Passing matchers to members is not legal inside matcher builders."
         )
         it.put(
             factory = Diagnostics.SINGLE_VARARG_MATCHER_ALLOWED,
             message = "Only one vararg matcher is allowed."
         )
         it.put(
-            factory = Diagnostics.MATCHER_USED_WITH_FINAL_METHOD,
+            factory = Diagnostics.MATCHER_USED_WITH_FINAL_MEMBER,
             message = "''{0}'' must not be used with matchers, because it''s final and cannot be mocked.",
             rendererA = FirDiagnosticRenderers.SYMBOL
         )
         it.put(
             factory = Diagnostics.MATCHER_USED_WITH_FINAL_CLASS,
-            message = "Methods from ''{0}'' must not be used with matchers, because this class is final and cannot be mocked.",
+            message = "Members of ''{0}'' must not be used with matchers, because this class is final and cannot be mocked.",
             rendererA = FirDiagnosticRenderers.SYMBOL
         )
         it.put(
-            factory = Diagnostics.MATCHES_WITH_COMPOSITE_ARG,
-            message = "`dev.mokkery.matcher.matches` cannot be used with `ArgMatcher.Composite` matchers. To register composite matcher use `dev.mokkery.matcher.matchesComposite`."
+            factory = Diagnostics.VARARG_MATCHER_WITHOUT_SPREAD,
+            message = "Vararg parameter marked with @Matcher can only be spread (`*`) into other @Matcher parameters."
+        )
+        it.put(
+            factory = Diagnostics.SINGLE_MATCHER_IN_MATCHERS_ARRAY,
+            message = "A single matcher cannot be used where @Matcher vararg elements are expected."
         )
     }
 }

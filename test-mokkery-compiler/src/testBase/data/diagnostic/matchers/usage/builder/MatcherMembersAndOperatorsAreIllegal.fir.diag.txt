@@ -1,0 +1,31 @@
+/MatcherMembersAndOperatorsAreIllegal.kt:(398,405): error: Accessing members of matchers is illegal.
+
+/MatcherMembersAndOperatorsAreIllegal.kt:(559,567): error: Accessing members of matchers is illegal.
+
+/MatcherMembersAndOperatorsAreIllegal.kt:(688,695): error: Matchers can only be passed to @Matcher parameters inside matcher builders, but were passed to 'val String.extLength: Int'.
+
+/MatcherMembersAndOperatorsAreIllegal.kt:(812,819): error: Accessing members of matchers is illegal.
+
+/MatcherMembersAndOperatorsAreIllegal.kt:(959,966): error: Operators cannot be used with matchers, but '?:' operator is used.
+
+/MatcherMembersAndOperatorsAreIllegal.kt:(1075,1082): error: Operators cannot be used with matchers, but '!!' operator is used.
+
+/MatcherMembersAndOperatorsAreIllegal.kt:(1187,1192): error: Accessing members of matchers is illegal.
+
+/MatcherMembersAndOperatorsAreIllegal.kt:(1194,1200): error: Accessing members of matchers is illegal.
+
+/MatcherMembersAndOperatorsAreIllegal.kt:(1352,1359): error: Accessing members of matchers is illegal.
+
+/MatcherMembersAndOperatorsAreIllegal.kt:(1477,1484): error: Accessing members of matchers is illegal.
+
+/MatcherMembersAndOperatorsAreIllegal.kt:(1597,1604): error: Operators cannot be used with matchers, but '::' operator is used.
+
+/MatcherMembersAndOperatorsAreIllegal.kt:(1729,1736): error: Operators cannot be used with matchers, but 'by' operator is used.
+
+/MatcherMembersAndOperatorsAreIllegal.kt:(1896,1903): error: Operators cannot be used with matchers, but 'throw' operator is used.
+
+/MatcherMembersAndOperatorsAreIllegal.kt:(2048,2052): error: Matchers cannot be used as function references.
+
+/MatcherMembersAndOperatorsAreIllegal.kt:(2165,2182): error: Matchers cannot be used as function references.
+
+/MatcherMembersAndOperatorsAreIllegal.kt:(2328,2335): error: Accessing members of matchers is illegal.

@@ -12,7 +12,7 @@ kotlin {
     optInMokkeryDelicateAndInternals()
 }
 
-val test by testing.suites.getting(JvmTestSuite::class) {
+testing.suites.getByName<JvmTestSuite>("test") {
     useJUnitJupiter()
     targets.configureEach {
         testTask.configure {
@@ -32,7 +32,7 @@ dependencies {
     testImplementation(libs.kotlin.test.junit5)
 }
 
-val functionalTest by testing.suites.creating(JvmTestSuite::class) {
+val functionalTest = testing.suites.create<JvmTestSuite>("functionalTest") {
     val compilations = kotlin.target.compilations
     compilations.getByName("functionalTest").associateWith(compilations.getByName("main"))
     useJUnitJupiter()
@@ -96,9 +96,6 @@ private fun Test.dependsOnPublishMultiplatformTo(project: String, repoName: Stri
     when (HostManager.host) {
         is KonanTarget.LINUX_X64 -> dependsOnPublishPublicationTo("LinuxX64")
         is KonanTarget.LINUX_ARM64 -> dependsOnPublishPublicationTo("LinuxArm64")
-        is KonanTarget.MACOS_X64 -> {
-            dependsOnPublishPublicationTo("MacosX64")
-        }
         is KonanTarget.MACOS_ARM64 -> {
             dependsOnPublishPublicationTo("MacosArm64")
             dependsOnPublishPublicationTo("IosSimulatorArm64")

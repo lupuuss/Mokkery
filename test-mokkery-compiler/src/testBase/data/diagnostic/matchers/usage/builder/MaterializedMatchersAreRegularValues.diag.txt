@@ -1,0 +1,1 @@
+/MaterializedMatchersAreRegularValues.kt:25:34: error: Matchers cannot be used in functions declared inside matcher builders, but used in 'matches@fun <anonymous>(it: T): Boolean <inline=NoInline>'.

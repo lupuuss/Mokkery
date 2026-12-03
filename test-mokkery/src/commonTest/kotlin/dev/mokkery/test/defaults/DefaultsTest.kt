@@ -11,6 +11,7 @@ import dev.mokkery.internal.mokkeryInternals
 import dev.mokkery.internal.resetMocksCounter
 import dev.mokkery.matcher.any
 import dev.mokkery.mock
+import dev.mokkery.templating.ctx
 import dev.mokkery.templating.ext
 import dev.mokkery.test.FunctionDefaultsInterface
 import dev.mokkery.test.GenericDefaultsInterface
@@ -21,6 +22,7 @@ import dev.mokkery.verifySuspend
 import kotlinx.coroutines.test.runTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
+import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 
@@ -53,6 +55,32 @@ class DefaultsTest {
         assertEquals("name", mock.call(5, "name", "mail"))
         assertFailsWith<MokkeryRuntimeException> { mock.call(4, "name", "mail") }
         verify { mock.call(5, "name", "mail") }
+    }
+
+    @Test
+    fun testWithOmittedVarargBeforeDefault() {
+        every { mock.callVarargsBeforeDefault() } returnsArgAt 1
+        assertEquals("name(0)", mock.callVarargsBeforeDefault())
+        assertFailsWith<MokkeryRuntimeException> { mock.callVarargsBeforeDefault(name = "other") }
+        verify { mock.callVarargsBeforeDefault() }
+    }
+
+    @Test
+    fun testWithOmittedVarargWithDefault() {
+        every { mock.callVarargsWithDefault() } returnsArgAt 0
+        assertContentEquals(intArrayOf(1, 2), mock.callVarargsWithDefault())
+        assertContentEquals(intArrayOf(1, 2), mock.callVarargsWithDefault(1, 2))
+        assertFailsWith<MokkeryRuntimeException> { mock.callVarargsWithDefault(1) }
+        verify { mock.callVarargsWithDefault() }
+    }
+
+    @Test
+    fun testWithOmittedArrayDefault() {
+        every { mock.callArrayWithDefault() } returnsArgAt 0
+        assertContentEquals(intArrayOf(1, 2), mock.callArrayWithDefault())
+        assertContentEquals(intArrayOf(1, 2), mock.callArrayWithDefault(intArrayOf(1, 2)))
+        assertFailsWith<MokkeryRuntimeException> { mock.callArrayWithDefault(intArrayOf(1)) }
+        verify { mock.callArrayWithDefault() }
     }
 
     @Test
@@ -303,6 +331,36 @@ class DefaultsTest {
         first.call(5)
         val second = mock<FunctionDefaultsInterface>()
         assertEquals(first.instanceIdNumber() + 1, second.instanceIdNumber())
+    }
+
+    interface ShiftedDefaults {
+        context(c: String)
+        fun call(a: Int, b: Int = 10, vararg rest: Int, d: String = "x"): String
+
+        fun Int.extCall(b: Int = 10, d: IntArray = intArrayOf(1, 2)): Int
+    }
+
+    @Test
+    fun testOmittedDefaultsWithContextParameter() {
+        val shifted = mock<ShiftedDefaults>()
+        every { ctx(any<String>()) { shifted.call(1) } } returns "A"
+        every { ctx("q") { shifted.call(2, d = "y") } } returns "B"
+        assertEquals("A", context("z") { shifted.call(1) })
+        assertEquals("A", context("z") { shifted.call(1, 10, d = "x") })
+        assertFailsWith<MokkeryRuntimeException> { context("z") { shifted.call(1, 11) } }
+        assertFailsWith<MokkeryRuntimeException> { context("z") { shifted.call(1, 10, 5) } }
+        assertEquals("B", context("q") { shifted.call(2, d = "y") })
+        assertFailsWith<MokkeryRuntimeException> { context("q") { shifted.call(2, d = "x") } }
+    }
+
+    @Test
+    fun testOmittedDefaultsWithExtensionReceiverAndArrayDefault() {
+        val shifted = mock<ShiftedDefaults>()
+        every { shifted.ext { 3.extCall() } } returns 1
+        assertEquals(1, with(shifted) { 3.extCall() })
+        assertEquals(1, with(shifted) { 3.extCall(10, intArrayOf(1, 2)) })
+        assertFailsWith<MokkeryRuntimeException> { with(shifted) { 3.extCall(10, intArrayOf(1)) } }
+        assertFailsWith<MokkeryRuntimeException> { with(shifted) { 4.extCall() } }
     }
 
     private fun assertNonDeterministicDefaultsException(

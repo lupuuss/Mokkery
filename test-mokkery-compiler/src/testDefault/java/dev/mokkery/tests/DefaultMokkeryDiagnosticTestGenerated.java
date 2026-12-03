@@ -86,6 +86,30 @@ public class DefaultMokkeryDiagnosticTestGenerated extends AbstractDefaultMokker
       public void testMatcherMustNotBeFinal() {
         run("MatcherMustNotBeFinal.kt");
       }
+
+      @Test
+      @TestMetadata("MatcherMustNotOverride.kt")
+      public void testMatcherMustNotOverride() {
+        run("MatcherMustNotOverride.kt");
+      }
+
+      @Test
+      @TestMetadata("MatcherPropertyMustBeNonDelegatedVal.kt")
+      public void testMatcherPropertyMustBeNonDelegatedVal() {
+        run("MatcherPropertyMustBeNonDelegatedVal.kt");
+      }
+
+      @Test
+      @TestMetadata("MatcherScopeMustNotBeNullable.kt")
+      public void testMatcherScopeMustNotBeNullable() {
+        run("MatcherScopeMustNotBeNullable.kt");
+      }
+
+      @Test
+      @TestMetadata("MatcherScopeMustNotBeTypeParameter.kt")
+      public void testMatcherScopeMustNotBeTypeParameter() {
+        run("MatcherScopeMustNotBeTypeParameter.kt");
+      }
     }
 
     @Nested
@@ -101,6 +125,12 @@ public class DefaultMokkeryDiagnosticTestGenerated extends AbstractDefaultMokker
         KtTestUtil.assertAllTestsPresentByMetadataWithExcluded(this.getClass(), new File("test-mokkery-compiler/src/testBase/data/diagnostic/matchers/usage"), Pattern.compile("^(.+)\\.kt$"), null, true);
       }
 
+      @Test
+      @TestMetadata("MatchersMustNotBeReferencedOutsideMatchers.kt")
+      public void testMatchersMustNotBeReferencedOutsideMatchers() {
+        run("MatchersMustNotBeReferencedOutsideMatchers.kt");
+      }
+
       @Nested
       @TestMetadata("test-mokkery-compiler/src/testBase/data/diagnostic/matchers/usage/builder")
       @TestDataPath("$PROJECT_ROOT")
@@ -112,6 +142,18 @@ public class DefaultMokkeryDiagnosticTestGenerated extends AbstractDefaultMokker
         @Test
         public void testAllFilesPresentInBuilder() {
           KtTestUtil.assertAllTestsPresentByMetadataWithExcluded(this.getClass(), new File("test-mokkery-compiler/src/testBase/data/diagnostic/matchers/usage/builder"), Pattern.compile("^(.+)\\.kt$"), null, true);
+        }
+
+        @Test
+        @TestMetadata("LegalMatcherUsage.kt")
+        public void testLegalMatcherUsage() {
+          run("LegalMatcherUsage.kt");
+        }
+
+        @Test
+        @TestMetadata("MatcherMembersAndOperatorsAreIllegal.kt")
+        public void testMatcherMembersAndOperatorsAreIllegal() {
+          run("MatcherMembersAndOperatorsAreIllegal.kt");
         }
 
         @Test
@@ -133,12 +175,6 @@ public class DefaultMokkeryDiagnosticTestGenerated extends AbstractDefaultMokker
         }
 
         @Test
-        @TestMetadata("MatcherMustNotBeReturnedFromTryCatch.kt")
-        public void testMatcherMustNotBeReturnedFromTryCatch() {
-          run("MatcherMustNotBeReturnedFromTryCatch.kt");
-        }
-
-        @Test
         @TestMetadata("MatcherMustNotBeUsedAsCondition.kt")
         public void testMatcherMustNotBeUsedAsCondition() {
           run("MatcherMustNotBeUsedAsCondition.kt");
@@ -148,6 +184,18 @@ public class DefaultMokkeryDiagnosticTestGenerated extends AbstractDefaultMokker
         @TestMetadata("MatcherMustNotBeUsedInNestedClasses.kt")
         public void testMatcherMustNotBeUsedInNestedClasses() {
           run("MatcherMustNotBeUsedInNestedClasses.kt");
+        }
+
+        @Test
+        @TestMetadata("MatcherParamsAreMatchers.kt")
+        public void testMatcherParamsAreMatchers() {
+          run("MatcherParamsAreMatchers.kt");
+        }
+
+        @Test
+        @TestMetadata("MatcherPropertyUsage.kt")
+        public void testMatcherPropertyUsage() {
+          run("MatcherPropertyUsage.kt");
         }
 
         @Test
@@ -181,9 +229,9 @@ public class DefaultMokkeryDiagnosticTestGenerated extends AbstractDefaultMokker
         }
 
         @Test
-        @TestMetadata("MatchesMustNotBeUsedWithCompositeMatchers.kt")
-        public void testMatchesMustNotBeUsedWithCompositeMatchers() {
-          run("MatchesMustNotBeUsedWithCompositeMatchers.kt");
+        @TestMetadata("MaterializedMatchersAreRegularValues.kt")
+        public void testMaterializedMatchersAreRegularValues() {
+          run("MaterializedMatchersAreRegularValues.kt");
         }
 
         @Test
@@ -193,9 +241,33 @@ public class DefaultMokkeryDiagnosticTestGenerated extends AbstractDefaultMokker
         }
 
         @Test
+        @TestMetadata("ReceiverMatcherIsMatcher.kt")
+        public void testReceiverMatcherIsMatcher() {
+          run("ReceiverMatcherIsMatcher.kt");
+        }
+
+        @Test
+        @TestMetadata("SingleMatcherMustNotBeUsedAsVarargMatchers.kt")
+        public void testSingleMatcherMustNotBeUsedAsVarargMatchers() {
+          run("SingleMatcherMustNotBeUsedAsVarargMatchers.kt");
+        }
+
+        @Test
         @TestMetadata("TemplatingMustNotBeNested.kt")
         public void testTemplatingMustNotBeNested() {
           run("TemplatingMustNotBeNested.kt");
+        }
+
+        @Test
+        @TestMetadata("VarargMatcherMustBeSpread.kt")
+        public void testVarargMatcherMustBeSpread() {
+          run("VarargMatcherMustBeSpread.kt");
+        }
+
+        @Test
+        @TestMetadata("VarargMatcherParamsAreMatchers.kt")
+        public void testVarargMatcherParamsAreMatchers() {
+          run("VarargMatcherParamsAreMatchers.kt");
         }
       }
 
@@ -210,6 +282,30 @@ public class DefaultMokkeryDiagnosticTestGenerated extends AbstractDefaultMokker
         @Test
         public void testAllFilesPresentInTemplating() {
           KtTestUtil.assertAllTestsPresentByMetadataWithExcluded(this.getClass(), new File("test-mokkery-compiler/src/testBase/data/diagnostic/matchers/usage/templating"), Pattern.compile("^(.+)\\.kt$"), null, true);
+        }
+
+        @Test
+        @TestMetadata("ContextFunctionsAsValues.kt")
+        public void testContextFunctionsAsValues() {
+          run("ContextFunctionsAsValues.kt");
+        }
+
+        @Test
+        @TestMetadata("LegalMatcherUsage.kt")
+        public void testLegalMatcherUsage() {
+          run("LegalMatcherUsage.kt");
+        }
+
+        @Test
+        @TestMetadata("MatcherMembersAndOperatorsAreIllegal.kt")
+        public void testMatcherMembersAndOperatorsAreIllegal() {
+          run("MatcherMembersAndOperatorsAreIllegal.kt");
+        }
+
+        @Test
+        @TestMetadata("MatcherPropertyUsage.kt")
+        public void testMatcherPropertyUsage() {
+          run("MatcherPropertyUsage.kt");
         }
 
         @Test
@@ -234,12 +330,6 @@ public class DefaultMokkeryDiagnosticTestGenerated extends AbstractDefaultMokker
         @TestMetadata("MatchersMustNotBePassedToRegularFunctions.kt")
         public void testMatchersMustNotBePassedToRegularFunctions() {
           run("MatchersMustNotBePassedToRegularFunctions.kt");
-        }
-
-        @Test
-        @TestMetadata("MatchersMustNotBeReturnedFromTryCatch.kt")
-        public void testMatchersMustNotBeReturnedFromTryCatch() {
-          run("MatchersMustNotBeReturnedFromTryCatch.kt");
         }
 
         @Test
@@ -297,15 +387,9 @@ public class DefaultMokkeryDiagnosticTestGenerated extends AbstractDefaultMokker
         }
 
         @Test
-        @TestMetadata("MatchesCompositeArgIsDetectedPerCallSite.kt")
-        public void testMatchesCompositeArgIsDetectedPerCallSite() {
-          run("MatchesCompositeArgIsDetectedPerCallSite.kt");
-        }
-
-        @Test
-        @TestMetadata("MatchesMustNotBeUsedWithCompositeMatchers.kt")
-        public void testMatchesMustNotBeUsedWithCompositeMatchers() {
-          run("MatchesMustNotBeUsedWithCompositeMatchers.kt");
+        @TestMetadata("MatchesAcceptsMaterializedMatchers.kt")
+        public void testMatchesAcceptsMaterializedMatchers() {
+          run("MatchesAcceptsMaterializedMatchers.kt");
         }
 
         @Test
@@ -358,6 +442,12 @@ public class DefaultMokkeryDiagnosticTestGenerated extends AbstractDefaultMokker
     @TestMetadata("IgnoresInlineMembersWhenIgnoreInlineMembersRaised.kt")
     public void testIgnoresInlineMembersWhenIgnoreInlineMembersRaised() {
       run("IgnoresInlineMembersWhenIgnoreInlineMembersRaised.kt");
+    }
+
+    @Test
+    @TestMetadata("MokkerySpecialTypesMustNotBeMocked.kt")
+    public void testMokkerySpecialTypesMustNotBeMocked() {
+      run("MokkerySpecialTypesMustNotBeMocked.kt");
     }
 
     @Test

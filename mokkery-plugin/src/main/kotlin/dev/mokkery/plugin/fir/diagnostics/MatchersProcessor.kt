@@ -1,129 +1,169 @@
 package dev.mokkery.plugin.fir.diagnostics
 
+import dev.mokkery.plugin.Kotlin
 import dev.mokkery.plugin.Mokkery
-import dev.mokkery.plugin.fir.diagnostics.FirMatcherType.Composite
-import dev.mokkery.plugin.fir.diagnostics.FirMatcherType.Regular
-import dev.mokkery.plugin.fir.diagnostics.MatcherProcessingResult.MatcherExpr
-import dev.mokkery.plugin.fir.diagnostics.MatcherProcessingResult.RegularExpr
-import dev.mokkery.plugin.fir.acceptsMatcher
-import dev.mokkery.plugin.fir.isCompositeMatcher
-import dev.mokkery.plugin.fir.isMatcher
+import dev.mokkery.plugin.fir.allNonDispatchArgumentsMapping
+import dev.mokkery.plugin.fir.contextFunctionIds
+import dev.mokkery.plugin.fir.hasMatcherScope
+import dev.mokkery.plugin.fir.isSpread
 import dev.mokkery.plugin.fir.unwrapExpressionOrArgument
-import org.jetbrains.kotlin.fir.FirSession
+import org.jetbrains.kotlin.fir.FirElement
+import org.jetbrains.kotlin.fir.declarations.FirAnonymousFunction
+import org.jetbrains.kotlin.fir.declarations.FirFunction
+import org.jetbrains.kotlin.fir.declarations.FirProperty
 import org.jetbrains.kotlin.fir.declarations.FirVariable
+import org.jetbrains.kotlin.fir.expressions.FirAnonymousFunctionExpression
+import org.jetbrains.kotlin.fir.expressions.FirCallableReferenceAccess
+import org.jetbrains.kotlin.fir.expressions.FirCheckedSafeCallSubject
+import org.jetbrains.kotlin.fir.expressions.FirElvisExpression
 import org.jetbrains.kotlin.fir.expressions.FirExpression
-import org.jetbrains.kotlin.fir.expressions.FirFunctionCall
 import org.jetbrains.kotlin.fir.expressions.FirQualifiedAccessExpression
+import org.jetbrains.kotlin.fir.expressions.FirReturnExpression
+import org.jetbrains.kotlin.fir.expressions.FirSafeCallExpression
+import org.jetbrains.kotlin.fir.expressions.FirThisReceiverExpression
+import org.jetbrains.kotlin.fir.expressions.FirTryExpression
 import org.jetbrains.kotlin.fir.expressions.FirVarargArgumentsExpression
 import org.jetbrains.kotlin.fir.expressions.FirWhenExpression
-import org.jetbrains.kotlin.fir.expressions.arguments
 import org.jetbrains.kotlin.fir.lastExpression
-import org.jetbrains.kotlin.fir.references.FirResolvedNamedReference
+import org.jetbrains.kotlin.fir.references.toResolvedBaseSymbol
 import org.jetbrains.kotlin.fir.references.toResolvedCallableSymbol
-import org.jetbrains.kotlin.fir.resolve.providers.getRegularClassSymbolByClassId
+import org.jetbrains.kotlin.fir.references.toResolvedNamedFunctionSymbol
 import org.jetbrains.kotlin.fir.symbols.FirBasedSymbol
+import org.jetbrains.kotlin.fir.symbols.impl.FirCallableSymbol
+import org.jetbrains.kotlin.fir.symbols.impl.FirFunctionSymbol
 import org.jetbrains.kotlin.fir.symbols.impl.FirNamedFunctionSymbol
-import org.jetbrains.kotlin.fir.types.constructType
-import org.jetbrains.kotlin.fir.types.isSubtypeOf
-import org.jetbrains.kotlin.fir.types.resolvedType
+import org.jetbrains.kotlin.fir.symbols.impl.FirPropertySymbol
+import org.jetbrains.kotlin.fir.symbols.impl.FirValueParameterSymbol
+import org.jetbrains.kotlin.fir.unwrapSubstitutionOverrides
+import org.jetbrains.kotlin.fir.visitors.FirVisitorVoid
 
-class MatchersProcessor(private val session: FirSession) {
+class MatchersProcessor(matcherParameters: List<FirBasedSymbol<*>>, function: FirFunction) {
 
-    private val matchers = mutableMapOf<FirBasedSymbol<*>, MatcherProcessingResult>()
+    private val matchers = matcherParameters.associateWithTo(mutableMapOf<FirBasedSymbol<*>, Boolean>()) { true }
+    private val matchersVarargs = matcherParameters.filterTo(mutableSetOf()) { it is FirValueParameterSymbol && it.isVararg }
+    private val localVariables = function.collectLocalVariables()
 
-    fun processVariable(variable: FirVariable): MatcherProcessingResult = matchers.getOrPut(variable.symbol) {
-        when {
-            variable.symbol.acceptsMatcher(session) -> MatcherExpr(Regular)
-            variable.initializer != null -> extractMatcherType(variable.initializer)
-                ?.let { MatcherExpr(it) }
-                ?: RegularExpr
-            else -> RegularExpr
+    fun processVariable(variable: FirVariable) = processValue(variable.symbol, variable.initializer)
+
+    fun processValue(symbol: FirBasedSymbol<*>, value: FirExpression?) {
+        matchers.getOrPut(symbol) { isMatcher(value) }
+        if (isMatchersVararg(value)) matchersVarargs += symbol
+    }
+
+    fun isMatcherVariable(symbol: FirBasedSymbol<*>): Boolean? {
+        if (symbol !in matchers && symbol in localVariables) {
+            processValue(symbol, (symbol as FirPropertySymbol).resolvedInitializer)
+        }
+        return matchers[symbol]
+    }
+
+    fun processContextFunction(call: FirQualifiedAccessExpression): FirAnonymousFunction? {
+        val symbol = call.calleeReference.toResolvedNamedFunctionSymbol() ?: return null
+        if (symbol.callableId !in contextFunctionIds) return null
+        val arguments = call.allNonDispatchArgumentsMapping(symbol)
+        val block = arguments[symbol.valueParameterSymbols.last()]
+            ?.unwrapExpressionOrArgument()
+            ?.let { it as? FirAnonymousFunctionExpression }
+            ?.anonymousFunction
+            ?: return null
+        val values = listOfNotNull(call.extensionReceiver) + symbol.valueParameterSymbols.dropLast(1).mapNotNull(arguments::get)
+        val blockParameters = listOfNotNull(block.receiverParameter?.symbol) + block.contextParameters.map { it.symbol }
+        blockParameters.zip(values, ::processValue)
+        return block
+    }
+
+    fun isMatcher(expression: FirExpression?): Boolean = expression.anyValue {
+        when (it) {
+            is FirCallableReferenceAccess -> false
+            is FirThisReceiverExpression -> it.calleeReference.boundSymbol?.let(matchers::get) == true
+            is FirQualifiedAccessExpression -> {
+                val symbol = it.calleeReference.toResolvedCallableSymbol()
+                val block = processContextFunction(it)
+                when {
+                    symbol == null -> false
+                    block != null -> block.returnedValues().any(::isMatcher)
+                    symbol.callableId == Kotlin.Callable.contextOf -> it.contextArguments.any(::isMatcher)
+                    else -> isMatcherVariable(symbol) == true || symbol.isMatcherBuilder()
+                }
+            }
+            is FirVarargArgumentsExpression -> it.arguments.any(::isMatcher)
+            else -> false
         }
     }
 
-    fun extractAllMatcherTypes(expression: FirExpression?): Sequence<FirMatcherType> = sequence {
-        expression ?: return@sequence
-        when (val unwrappedExpression = expression.unwrapExpressionOrArgument()) {
-            is FirFunctionCall -> extractMatcherType(unwrappedExpression)?.let { yield(it) }
-            is FirQualifiedAccessExpression -> unwrappedExpression.calleeReference
-                .toResolvedCallableSymbol()
-                ?.let(matchers::get)
-                ?.let { it as? MatcherExpr }
-                ?.let { yield(it.type) }
-            is FirWhenExpression -> unwrappedExpression.branches.forEach { branch ->
-                yieldAll(
-                    extractAllMatcherTypes(
-                        branch
-                            .result
-                            .lastExpression
-                    )
-                )
-            }
-            is FirVarargArgumentsExpression -> unwrappedExpression
-                .arguments
-                .forEach { yieldAll(extractAllMatcherTypes(it)) }
-            else -> Unit
+    fun isMatchersVararg(expression: FirExpression?): Boolean = expression?.isSpread() != true && expression.anyValue {
+        it.isMatchersVarargAccess()
+    }
+
+    fun isMatchersVarargVariable(symbol: FirBasedSymbol<*>): Boolean = symbol in matchersVarargs
+
+    fun hasSingleMatcher(expression: FirExpression?): Boolean = expression.anyValue {
+        isMatcher(it) && !it.isMatchersVarargAccess()
+    }
+
+    private fun FirExpression.isMatchersVarargAccess(): Boolean {
+        val symbol = (this as? FirQualifiedAccessExpression)
+            ?.calleeReference
+            ?.toResolvedBaseSymbol()
+            ?: return false
+        isMatcherVariable(symbol)
+        return symbol in matchersVarargs
+    }
+
+    private fun FirExpression?.anyValue(predicate: (FirExpression) -> Boolean): Boolean {
+        return when (val unwrappedExpression = this?.unwrapExpressionOrArgument()) {
+            null -> false
+            is FirElvisExpression -> unwrappedExpression.rhs.anyValue(predicate)
+            is FirWhenExpression -> unwrappedExpression.branches.any { it.result.lastExpression.anyValue(predicate) }
+            is FirTryExpression -> unwrappedExpression.results.any { it.lastExpression.anyValue(predicate) }
+            is FirSafeCallExpression -> (unwrappedExpression.selector as? FirExpression).anyValue(predicate)
+            is FirCheckedSafeCallSubject -> unwrappedExpression.originalReceiverRef.value.anyValue(predicate)
+            else -> predicate(unwrappedExpression)
         }
     }
-
-    fun extractMatcherType(call: FirFunctionCall): FirMatcherType? {
-        val callee = call.calleeReference as? FirResolvedNamedReference ?: return null
-        val symbol = callee.resolvedSymbol as? FirNamedFunctionSymbol ?: return null
-        if (symbol.isSingleArgumentMatches()) return FirMatcherType.of(call.hasCompositeArgument())
-        return matchers.getOrPut(symbol) {
-            when {
-                !symbol.isMatcher() -> RegularExpr
-                symbol.callableId == Mokkery.Callable.matchesComposite -> MatcherExpr(Composite)
-                else -> MatcherExpr(FirMatcherType.of(symbol.isCompositeMatcher(session)))
-            }
-        }.let { it as? MatcherExpr }?.type
-    }
-
-    private fun FirNamedFunctionSymbol.isSingleArgumentMatches(): Boolean = isMatcher()
-            && callableId == Mokkery.Callable.matches
-            && valueParameterSymbols.size == 1
-
-    private fun FirFunctionCall.hasCompositeArgument(): Boolean {
-        val argument = arguments.firstOrNull() ?: return false
-        val compositeType = session
-            .getRegularClassSymbolByClassId(Mokkery.ClassId.ArgMatcherComposite)!!
-            .constructType(arrayOf(resolvedType))
-        return argument.resolvedType.isSubtypeOf(compositeType, session)
-    }
-
-    fun extractMatcherType(expression: FirExpression?): FirMatcherType? {
-        val types = extractAllMatcherTypes(expression).iterator()
-        if (!types.hasNext()) return null
-        do {
-            val type = types.next()
-            if (type == Composite) return Composite
-        } while (types.hasNext())
-        return Regular
-    }
-
-    fun getResultFor(symbol: FirBasedSymbol<*>): MatcherProcessingResult? = matchers[symbol]
 }
 
-fun MatchersProcessor.isMatcher(expression: FirExpression?): Boolean = extractAllMatcherTypes(expression).any()
+private fun FirFunction.collectLocalVariables(): Set<FirPropertySymbol> = buildSet {
+    body?.accept(object : FirVisitorVoid() {
+        override fun visitElement(element: FirElement) {
+            if (element is FirFunction && element !is FirAnonymousFunction && element.symbol.hasMatcherScope()) return
+            element.acceptChildren(this)
+        }
 
-fun MatchersProcessor.isMatcher(call: FirFunctionCall): Boolean = extractMatcherType(call) != null
-
-interface MatcherProcessingResult {
-
-    object RegularExpr : MatcherProcessingResult
-
-    data class MatcherExpr(
-        val type: FirMatcherType
-    ) : MatcherProcessingResult
+        override fun visitProperty(property: FirProperty) {
+            add(property.symbol)
+            property.acceptChildren(this)
+        }
+    })
 }
 
-enum class FirMatcherType {
-    Regular, Composite;
+private val FirTryExpression.results get() = listOf(tryBlock) + catches.map { it.block }
 
-    companion object {
-        fun of(isComposite: Boolean): FirMatcherType = when (isComposite) {
-            true -> Composite
-            false -> Regular
+private fun FirAnonymousFunction.returnedValues(): List<FirExpression> = buildList {
+    val function = this@returnedValues
+    body?.accept(object : FirVisitorVoid() {
+        override fun visitElement(element: FirElement) = element.acceptChildren(this)
+
+        override fun visitReturnExpression(returnExpression: FirReturnExpression) {
+            if (returnExpression.target.labeledElement == function) add(returnExpression.result)
+            returnExpression.acceptChildren(this)
         }
-    }
+    })
+}
+
+fun FirCallableSymbol<*>.isMaterializer(): Boolean = callableId == Mokkery.Callable.materialize
+
+fun FirCallableSymbol<*>.isMatcherBuilder(): Boolean = isMatcherLikeDeclaration() && !isMaterializer()
+
+/**
+ * Regular matcher builders + materializers
+ */
+fun FirCallableSymbol<*>.isMatcherLikeDeclaration(): Boolean {
+    return unwrapSubstitutionOverrides().invokedFunction()?.hasMatcherScope() == true
+}
+
+private fun FirCallableSymbol<*>.invokedFunction(): FirFunctionSymbol<*>? = when (this) {
+    is FirNamedFunctionSymbol -> this
+    is FirPropertySymbol -> getterSymbol
+    else -> null
 }
